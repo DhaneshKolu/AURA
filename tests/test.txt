@@ -1,0 +1,8 @@
+AURA is an Adaptive Unified Reasoning Architecture.
+
+AURA is designed to provide personalized AI agents.
+
+The system contains memory, retrieval, planning,
+and reasoning components.
+
+Documents are processed asynchronously using Celery.

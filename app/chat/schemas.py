@@ -1,0 +1,39 @@
+from pydantic import BaseModel, Field
+
+
+class ChatRequest(BaseModel):
+    question: str = Field(
+        min_length=1,
+        description="Question to ask about the user's uploaded documents.",
+    )
+
+    conversation_id: int | None = Field(
+        default=None,
+        description="Existing conversation ID. If omitted, a new conversation is created.",
+    )
+
+    document_id: int | None = Field(
+        default=None,
+        description="Optional document ID to restrict the question to.",
+    )
+
+    top_k: int = Field(
+        default=5,
+        ge=1,
+        le=20,
+        description="Maximum number of chunks to retrieve.",
+    )
+
+class ChatSource(BaseModel):
+    document_id: int
+    chunk_id: int
+    chunk_index: int
+    score: float
+    filename: str
+    content: str
+
+
+class ChatResponse(BaseModel):
+    conversation_id: int
+    answer: str
+    sources: list[ChatSource]

@@ -1,0 +1,7 @@
+AURA is an Adaptive Unified Reasoning Architecture for personalized AI agents.
+
+AURA processes uploaded documents asynchronously using Celery.
+
+The system converts document chunks into semantic embeddings and stores those vectors in Qdrant.
+
+When a user searches, AURA finds relevant document chunks using semantic similarity.
