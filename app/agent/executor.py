@@ -1,5 +1,5 @@
 import time
-
+from app.core.profiler import logger
 from app.agent.registry import ToolRegistry
 from app.agent.schemas import (
     AgentPlan,
@@ -103,7 +103,12 @@ class AgentExecutor:
             result.execution_time_ms = (
                 execution_time_ms
             )
-
+            logger.info(
+                "[AGENT] tool=%s | duration=%.2f ms | success=%s",
+                step.tool_name,
+                execution_time_ms,
+                result.success,
+            )
             # -----------------------------------------
             # Create execution log
             # -----------------------------------------

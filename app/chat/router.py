@@ -1,3 +1,6 @@
+
+import time
+
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -15,12 +18,15 @@ from app.agent.service import AgentService
 from app.services.memory_extractor import MemoryExtractor
 from app.services.memory_service import MemoryService
 
+from app.core.profiler import profile, logger
+from fastapi import HTTPException
+from app.models.document import Document
+
 
 router = APIRouter(
     prefix="/chat",
     tags=["Chat"],
 )
-
 
 agent_service = AgentService()
 
@@ -35,23 +41,47 @@ async def chat(
     current_user: User = Depends(get_current_user),
 ):
 
+    request_start = time.perf_counter()
+    # Normalize document ID
+    document_id = request.document_id
+
+    if document_id == 0:
+        document_id = None
+
+    # Validate document ownership
+    if document_id is not None:
+
+        document = db.scalar(
+            select(Document).where(
+                Document.id == document_id,
+                Document.user_id == current_user.id,
+            )
+        )
+
+        if document is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found",
+            )
+
     # --------------------------------------------------
     # Find existing conversation
     # --------------------------------------------------
 
-    if request.conversation_id is not None:
+    with profile("chat.conversation_lookup"):
 
-        conversation = db.scalar(
-            select(Conversation).where(
-                Conversation.id == request.conversation_id,
-                Conversation.user_id == current_user.id,
+        if request.conversation_id is not None:
+
+            conversation = db.scalar(
+                select(Conversation).where(
+                    Conversation.id == request.conversation_id,
+                    Conversation.user_id == current_user.id,
+                )
             )
-        )
 
-    else:
+        else:
 
-        conversation = None
-
+            conversation = None
 
     # --------------------------------------------------
     # Create new conversation
@@ -59,43 +89,46 @@ async def chat(
 
     if conversation is None:
 
-        conversation = Conversation(
-            user_id=current_user.id,
-            document_id=request.document_id,
-            title=request.question[:255],
-        )
+        with profile("chat.conversation_create"):
 
-        db.add(conversation)
-        db.commit()
-        db.refresh(conversation)
+            conversation = Conversation(
+                user_id=current_user.id,
+                document_id=document_id,
+                title=request.question[:255],
+            )
 
+            db.add(conversation)
+            db.commit()
+            db.refresh(conversation)
 
     # --------------------------------------------------
     # Save user message
     # --------------------------------------------------
 
-    user_message = Message(
-        conversation_id=conversation.id,
-        role="user",
-        content=request.question,
-    )
+    with profile("chat.save_user_message"):
 
-    db.add(user_message)
-    db.commit()
+        user_message = Message(
+            conversation_id=conversation.id,
+            role="user",
+            content=request.question,
+        )
 
+        db.add(user_message)
+        db.commit()
 
     # --------------------------------------------------
     # Run Agent
     # --------------------------------------------------
 
-    agent_result = await agent_service.run(
-        db=db,
-        user_id=current_user.id,
-        query=request.question,
-        document_id=request.document_id,
-        top_k=request.top_k,
-    )   
+    with profile("chat.agent_execution"):
 
+        agent_result = await agent_service.run(
+            db=db,
+            user_id=current_user.id,
+            query=request.question,
+            document_id=document_id,
+            top_k=request.top_k,
+        )
 
     answer_data = agent_result["metadata"].get(
         "answer",
@@ -103,11 +136,14 @@ async def chat(
     )
 
     if isinstance(answer_data, dict):
+
         answer = answer_data.get(
             "answer",
             answer_data.get("summary", ""),
         )
+
     else:
+
         answer = str(answer_data)
 
     # --------------------------------------------------
@@ -124,64 +160,90 @@ async def chat(
         [],
     )
 
-
     # --------------------------------------------------
     # Save assistant message
     # --------------------------------------------------
 
-    assistant_message = Message(
-        conversation_id=conversation.id,
-        role="assistant",
-        content=answer,
-    )
+    with profile("chat.save_assistant_message"):
 
-    db.add(assistant_message)
-    db.commit()
+        assistant_message = Message(
+            conversation_id=conversation.id,
+            role="assistant",
+            content=answer,
+        )
 
+        db.add(assistant_message)
+        db.commit()
 
-    # --------------------------------------------------
-    # Memory extraction
-    # --------------------------------------------------
+        # --------------------------------------------------
+        # Memory extraction
+        # --------------------------------------------------
 
     try:
 
-        memory_extractor = MemoryExtractor()
+        with profile("chat.memory_extraction"):
+                
+            memory_extractor = MemoryExtractor()
 
-        memory_candidates = memory_extractor.extract(
-            user_message=request.question,
-            assistant_message=answer,
-        )
-
-        memory_service = MemoryService(db)
-
-        for candidate in memory_candidates:
-
-            memory_service.create_memory(
-                user_id=current_user.id,
-                content=candidate["content"],
-                memory_type=candidate["memory_type"],
-                importance_score=candidate.get(
-                    "importance_score",
-                    0.5,
-                ),
+            extracted_memory = memory_extractor.extract(
+                user_message=request.question,
+                assistant_message=answer,
             )
 
-    except Exception as exc:
+        if (
+            isinstance(extracted_memory, dict)
+                and extracted_memory.get("should_store") is True
+        ):
 
-        print(
-            f"Memory extraction failed: {exc}"
+            with profile("chat.memory_service_init"):
+                memory_service = MemoryService(db)
+
+            with profile("chat.memory_storage"):
+
+                memory_service.create_from_extraction(
+                    user_id=current_user.id,
+                    extracted_memory=extracted_memory,
+                )
+
+            logger.info("[MEMORY] Storage completed")
+
+        else:
+
+            logger.info(
+                "[MEMORY] No eligible memory to store"
+            )
+
+    except Exception:
+
+        db.rollback()
+
+        logger.exception("Memory processing failed")
+    # --------------------------------------------------
+    # Build response
+    # --------------------------------------------------
+
+    with profile("chat.response_construction"):
+
+        response = ChatResponse(
+            conversation_id=conversation.id,
+            answer=answer,
+            sources=[
+                ChatSource(**source)
+                for source in sources
+            ],
         )
 
-
     # --------------------------------------------------
-    # Response
+    # Total handler duration
     # --------------------------------------------------
 
-    return ChatResponse(
-        conversation_id=conversation.id,
-        answer=answer,
-        sources=[
-            ChatSource(**source)
-            for source in sources
-        ],
+    total_ms = (
+        time.perf_counter() - request_start
+    ) * 1000
+
+    logger.info(
+        "[CHAT] total_handler_duration=%.2f ms",
+        total_ms,
     )
+
+    return response

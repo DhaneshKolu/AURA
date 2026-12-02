@@ -115,7 +115,8 @@ importance_score must be between 0.0 and 1.0.
         try:
 
             response = self.llm_service.generate(
-                prompt
+                prompt,
+                json_mode=True,
             )
 
             return self._parse_response(
