@@ -1,18 +1,19 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
-from app.chat.schemas import (
-    ChatRequest,
-    ChatResponse,
-    ChatSource,
-)
 from app.database.session import get_db
+
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.user import User
-from app.services.rag_service import RAGService
+
+from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
+
+from app.agent.service import AgentService
+from app.services.memory_extractor import MemoryExtractor
+from app.services.memory_service import MemoryService
 
 
 router = APIRouter(
@@ -20,19 +21,24 @@ router = APIRouter(
     tags=["Chat"],
 )
 
-rag_service = RAGService()
+
+agent_service = AgentService()
 
 
 @router.post(
     "",
     response_model=ChatResponse,
 )
-def chat(
+async def chat(
     request: ChatRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # 1. Get existing conversation or create a new one
+
+    # --------------------------------------------------
+    # Find existing conversation
+    # --------------------------------------------------
+
     if request.conversation_id is not None:
 
         conversation = db.scalar(
@@ -42,16 +48,20 @@ def chat(
             )
         )
 
-        if conversation is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Conversation not found.",
-            )
-
     else:
+
+        conversation = None
+
+
+    # --------------------------------------------------
+    # Create new conversation
+    # --------------------------------------------------
+
+    if conversation is None:
 
         conversation = Conversation(
             user_id=current_user.id,
+            document_id=request.document_id,
             title=request.question[:255],
         )
 
@@ -59,7 +69,11 @@ def chat(
         db.commit()
         db.refresh(conversation)
 
-    # 2. Store the user's message
+
+    # --------------------------------------------------
+    # Save user message
+    # --------------------------------------------------
+
     user_message = Message(
         conversation_id=conversation.id,
         role="user",
@@ -69,40 +83,105 @@ def chat(
     db.add(user_message)
     db.commit()
 
-    # 3. Run RAG
-    try:
 
-        result = rag_service.answer(
-            db=db,
-            question=request.question,
-            user_id=current_user.id,
-            document_id=request.document_id,
-            top_k=request.top_k,
+    # --------------------------------------------------
+    # Run Agent
+    # --------------------------------------------------
+
+    agent_result = await agent_service.run(
+        db=db,
+        user_id=current_user.id,
+        query=request.question,
+        document_id=request.document_id,
+        top_k=request.top_k,
+    )   
+
+
+    answer_data = agent_result["metadata"].get(
+        "answer",
+        agent_result["metadata"].get("summary", ""),
+    )
+
+    if isinstance(answer_data, dict):
+        answer = answer_data.get(
+            "answer",
+            answer_data.get("summary", ""),
         )
+    else:
+        answer = str(answer_data)
 
-    except RuntimeError as exc:
+    # --------------------------------------------------
+    # Extract sources
+    # --------------------------------------------------
 
-        raise HTTPException(
-            status_code=503,
-            detail=str(exc),
-        ) from exc
+    metadata = agent_result.get(
+        "metadata",
+        {},
+    )
 
-    # 4. Store assistant response
+    sources = metadata.get(
+        "chunks",
+        [],
+    )
+
+
+    # --------------------------------------------------
+    # Save assistant message
+    # --------------------------------------------------
+
     assistant_message = Message(
         conversation_id=conversation.id,
         role="assistant",
-        content=result["answer"],
+        content=answer,
     )
 
     db.add(assistant_message)
     db.commit()
 
-    # 5. Return response
+
+    # --------------------------------------------------
+    # Memory extraction
+    # --------------------------------------------------
+
+    try:
+
+        memory_extractor = MemoryExtractor()
+
+        memory_candidates = memory_extractor.extract(
+            user_message=request.question,
+            assistant_message=answer,
+        )
+
+        memory_service = MemoryService(db)
+
+        for candidate in memory_candidates:
+
+            memory_service.create_memory(
+                user_id=current_user.id,
+                content=candidate["content"],
+                memory_type=candidate["memory_type"],
+                importance_score=candidate.get(
+                    "importance_score",
+                    0.5,
+                ),
+            )
+
+    except Exception as exc:
+
+        print(
+            f"Memory extraction failed: {exc}"
+        )
+
+
+    # --------------------------------------------------
+    # Response
+    # --------------------------------------------------
+
     return ChatResponse(
         conversation_id=conversation.id,
-        answer=result["answer"],
+        answer=answer,
         sources=[
             ChatSource(**source)
-            for source in result["sources"]
+            for source in sources
         ],
     )

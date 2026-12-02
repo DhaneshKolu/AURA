@@ -12,7 +12,7 @@ class RetrievalService:
     Service responsible for semantic retrieval of document chunks.
     """
 
-    MIN_RELEVANCE_SCORE = 0.30
+    MIN_RELEVANCE_SCORE = 0.20
 
     def __init__(self):
         self.embedding_service = EmbeddingService()
@@ -86,3 +86,53 @@ class RetrievalService:
             )
 
         return results
+    
+    def get_all_user_chunks(
+        self,
+        db: Session,
+        user_id: int,
+        document_id: int | None = None,
+        limit: int = 50,
+    ):
+        """
+        Retrieve document chunks belonging to the authenticated user.
+
+        Used when the user asks for a general operation over
+        their uploaded documents instead of a specific semantic search.
+        """
+
+        query = (
+            select(DocumentChunk)
+            .join(Document)
+            .where(
+                Document.user_id == user_id,
+            )
+            .order_by(
+                DocumentChunk.document_id,
+                DocumentChunk.chunk_index,
+            )
+            .limit(limit)
+        )
+
+        if document_id is not None:
+            query = query.where(
+                DocumentChunk.document_id == document_id
+            )
+
+        chunks = db.scalars(query).all()
+
+        results = []
+
+        for chunk in chunks:
+            results.append(
+                {
+                    "document_id": chunk.document_id,
+                    "chunk_id": chunk.id,
+                    "chunk_index": chunk.chunk_index,
+                    "score": None,
+                    "filename": chunk.document.filename,
+                    "content": chunk.content,
+                }
+            )
+
+        return results    

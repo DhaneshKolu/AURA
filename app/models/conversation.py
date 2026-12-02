@@ -20,6 +20,14 @@ class Conversation(Base):
         index=True,
     )
 
+    # Document associated with this conversation.
+    # NULL means this can also be a general conversation.
+    document_id: Mapped[int | None] = mapped_column(
+        ForeignKey("documents.id"),
+        nullable=True,
+        index=True,
+    )
+
     title: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,
@@ -42,4 +50,10 @@ class Conversation(Base):
         "Message",
         back_populates="conversation",
         cascade="all, delete-orphan",
+    )
+    
+
+    document = relationship(
+        "Document",
+        back_populates="conversations",
     )

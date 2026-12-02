@@ -1,0 +1,189 @@
+from app.agent.schemas import AgentPlan, PlanStep
+
+
+class AgentPlanner:
+    """
+    Deterministic planner responsible for selecting
+    the tools required to handle a user query.
+    """
+
+    def plan(self, query: str) -> AgentPlan:
+
+        query_lower = query.lower()
+
+        # --------------------------------
+        # Detect general document request
+        # --------------------------------
+
+        general_document_request = (
+            "my documents" in query_lower
+            or "my uploaded documents" in query_lower
+            or "my files" in query_lower
+            or "uploaded files" in query_lower
+            or "everything i uploaded" in query_lower
+            or "all my documents" in query_lower
+            or "this document" in query_lower
+            or "this file" in query_lower
+            or "the document" in query_lower
+            or "the file" in query_lower
+        )
+
+        # --------------------------------
+        # Quiz generation
+        # --------------------------------
+
+        if any(
+            keyword in query_lower
+            for keyword in [
+                "quiz",
+                "mcq",
+                "multiple choice",
+                "test me",
+            ]
+        ):
+
+            if general_document_request:
+
+                return AgentPlan(
+                    steps=[
+                        PlanStep(
+                            tool_name="document_search",
+                            metadata={
+                                "retrieval_mode": "general",
+                            },
+                        ),
+                        PlanStep(
+                            tool_name="quiz"
+                        ),
+                    ]
+                )
+
+            return AgentPlan(
+                steps=[
+                    PlanStep(
+                        tool_name="document_search"
+                    ),
+                    PlanStep(
+                        tool_name="quiz"
+                    ),
+                ]
+            )
+
+        # --------------------------------
+        # Flashcard generation
+        # --------------------------------
+
+        if any(
+            keyword in query_lower
+            for keyword in [
+                "flashcard",
+                "flash cards",
+            ]
+        ):
+
+            if general_document_request:
+
+                return AgentPlan(
+                    steps=[
+                        PlanStep(
+                            tool_name="document_search",
+                            metadata={
+                                "retrieval_mode": "general",
+                            },
+                        ),
+                        PlanStep(
+                            tool_name="flashcards"
+                        ),
+                    ]
+                )
+
+            return AgentPlan(
+                steps=[
+                    PlanStep(
+                        tool_name="document_search"
+                    ),
+                    PlanStep(
+                        tool_name="flashcards"
+                    ),
+                ]
+            )
+
+        # --------------------------------
+        # Summarization
+        # --------------------------------
+
+        if any(
+            keyword in query_lower
+            for keyword in [
+                "summarize",
+                "summary",
+                "summarise",
+            ]
+        ):
+
+            if general_document_request:
+
+                return AgentPlan(
+                    steps=[
+                        PlanStep(
+                            tool_name="document_search",
+                            metadata={
+                                "retrieval_mode": "general",
+                            },
+                        ),
+                        PlanStep(
+                            tool_name="summarize"
+                        ),
+                    ]
+                )
+
+            return AgentPlan(
+                steps=[
+                    PlanStep(
+                        tool_name="document_search"
+                    ),
+                    PlanStep(
+                        tool_name="summarize"
+                    ),
+                ]
+            )
+
+        # --------------------------------
+        # Memory-related queries
+        # --------------------------------
+
+        if (
+            "remember" in query_lower
+            or "my goal" in query_lower
+            or "career goal" in query_lower
+            or "my preference" in query_lower
+            or "about me" in query_lower
+            or "do you know me" in query_lower
+            or "what do you know about me" in query_lower
+        ):
+
+            return AgentPlan(
+                steps=[
+                    PlanStep(
+                        tool_name="memory_search"
+                    ),
+                    PlanStep(
+                        tool_name="generate"
+                    ),
+                ]
+            )
+
+        # --------------------------------
+        # Default
+        # --------------------------------
+
+        return AgentPlan(
+            steps=[
+                PlanStep(
+                    tool_name="document_search"
+                ),
+                PlanStep(
+                    tool_name="generate"
+                ),
+            ]
+        )

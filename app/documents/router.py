@@ -215,27 +215,28 @@ def delete_document(
             detail="Document not found.",
         )
 
-    # Delete physical file
+    # Delete the physical file when it still exists. A missing file should not
+    # prevent cleanup of the database record and its vector chunks.
     if os.path.exists(document.file_path):
-
         try:
             os.remove(document.file_path)
-
         except OSError as exc:
-
             raise HTTPException(
                 status_code=500,
                 detail="Could not delete stored file.",
             ) from exc
 
-    # Delete vectors from Qdrant first.
-        qdrant_service.delete_document_chunks(
-            document.id
-        )
-
-        # Delete DB record.
-        # document_chunks are deleted through cascade.
+    # Remove vectors before deleting the database record. Document chunks are
+    # removed through the relationship cascade when the document is deleted.
+    try:
+        qdrant_service.delete_document_chunks(document.id)
         db.delete(document)
         db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Could not delete document.",
+        ) from exc
 
-        return None
+    return None

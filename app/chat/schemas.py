@@ -28,7 +28,7 @@ class ChatSource(BaseModel):
     document_id: int
     chunk_id: int
     chunk_index: int
-    score: float
+    score: float | None
     filename: str
     content: str
 

@@ -1,0 +1,70 @@
+from sqlalchemy.orm import Session
+
+from app.agent.base import AgentTool
+from app.agent.schemas import ToolContext, ToolResult
+from app.services.retrieval_service import RetrievalService
+
+
+class DocumentSearchTool(AgentTool):
+
+    @property
+    def name(self) -> str:
+        return "document_search"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search the user's uploaded documents "
+            "for relevant information."
+        )
+
+    async def execute(
+        self,
+        context: ToolContext,
+    ) -> ToolResult:
+
+        try:
+            db: Session = context.metadata["db"]
+
+            retrieval_service = RetrievalService()
+
+            retrieval_mode = context.metadata.get(
+                "retrieval_mode",
+                "semantic",
+            )
+
+            if retrieval_mode == "general":
+
+                results = retrieval_service.get_all_user_chunks(
+                    db=db,
+                    user_id=context.user_id,
+                    document_id=context.document_id,
+                )
+
+            else:
+
+                results = retrieval_service.search(
+                    db=db,
+                    query=context.query,
+                    user_id=context.user_id,
+                    document_id=context.document_id,
+                    top_k=context.top_k,
+                )
+
+            return ToolResult(
+                tool_name=self.name,
+                success=True,
+                data=results,
+                metadata={
+                    "result_count": len(results),
+                    "retrieval_mode": retrieval_mode,
+                },
+            )
+
+        except Exception as e:
+
+            return ToolResult(
+                tool_name=self.name,
+                success=False,
+                error=str(e),
+            )

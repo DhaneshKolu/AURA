@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: #05060b;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #05060b;
+  color: white;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(139, 92, 246, 0.35);
+}
+@import "tailwindcss";
+
+/* =========================================================
+   AURA DESIGN SYSTEM
+========================================================= */
+
+:root {
+  --aura-bg: #05060a;
+  --aura-surface: rgba(255, 255, 255, 0.025);
+  --aura-surface-hover: rgba(255, 255, 255, 0.045);
+
+  --aura-border: rgba(255, 255, 255, 0.07);
+  --aura-border-hover: rgba(255, 255, 255, 0.12);
+
+  --aura-text: rgba(255, 255, 255, 0.9);
+  --aura-text-secondary: rgba(255, 255, 255, 0.55);
+  --aura-text-muted: rgba(255, 255, 255, 0.3);
+
+  --aura-violet: #8b5cf6;
+  --aura-indigo: #6366f1;
+}
+
+/* =========================================================
+   BASE
+========================================================= */
+
+html {
+  background: var(--aura-bg);
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--aura-bg);
+  color: var(--aura-text);
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* =========================================================
+   SCROLLBAR
+========================================================= */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* =========================================================
+   TEXT SELECTION
+========================================================= */
+
+::selection {
+  background: rgba(139, 92, 246, 0.3);
+  color: white;
+}
+
+/* =========================================================
+   AURA SURFACES
+========================================================= */
+
+.aura-surface {
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-border);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.aura-surface-hover {
+  transition:
+    background 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+.aura-surface-hover:hover {
+  background: var(--aura-surface-hover);
+  border-color: var(--aura-border-hover);
+}
+
+/* =========================================================
+   AURA GLOW
+========================================================= */
+
+.aura-glow {
+  box-shadow:
+    0 0 40px rgba(139, 92, 246, 0.08),
+    0 20px 60px rgba(0, 0, 0, 0.2);
+}
+
+/* =========================================================
+   BUTTON INTERACTIONS
+========================================================= */
+
+.aura-interactive {
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.aura-interactive:active {
+  transform: scale(0.98);
+}
+
+/* =========================================================
+   FOCUS
+========================================================= */
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(139, 92, 246, 0.45);
+  outline-offset: 2px;
+}
+
+/* =========================================================
+   PAGE CONTENT
+========================================================= */
+
+.aura-page {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 32px;
+}
+
+@media (max-width: 768px) {
+  .aura-page {
+    padding: 24px 20px;
+  }
+}
+
+/* =========================================================
+   REDUCED MOTION
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

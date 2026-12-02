@@ -22,6 +22,12 @@ class EmbeddingService:
 
         return embedding.tolist()
 
+    def generate_embedding(self, text: str) -> list[float]:
+        """
+        Backwards-compatible alias used by the memory service.
+        """
+        return self.embed_text(text)
+
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         """
         Convert multiple texts into embedding vectors.

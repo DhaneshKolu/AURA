@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class SemanticSearchRequest(BaseModel):
@@ -18,6 +18,16 @@ class SemanticSearchRequest(BaseModel):
         le=20,
         description="Number of relevant chunks to retrieve.",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def accept_chat_question_payload(cls, values):
+        if isinstance(values, dict) and "query" not in values:
+            question = values.get("question")
+            if question is not None:
+                values = {**values, "query": question}
+
+        return values
 
 
 class SemanticSearchResult(BaseModel):

@@ -37,3 +37,9 @@ class User(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+
+    memories = relationship(
+        "Memory",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
