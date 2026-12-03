@@ -1,7 +1,6 @@
-
 import time
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,16 +10,14 @@ from app.database.session import get_db
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.user import User
+from app.models.document import Document
 
 from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
 
 from app.agent.service import AgentService
-from app.services.memory_extractor import MemoryExtractor
-from app.services.memory_service import MemoryService
-
 from app.core.profiler import profile, logger
-from fastapi import HTTPException
-from app.models.document import Document
+
+from app.workers.tasks import process_memory
 
 
 router = APIRouter(
@@ -42,13 +39,20 @@ async def chat(
 ):
 
     request_start = time.perf_counter()
+
+    # --------------------------------------------------
     # Normalize document ID
+    # --------------------------------------------------
+
     document_id = request.document_id
 
     if document_id == 0:
         document_id = None
 
+    # --------------------------------------------------
     # Validate document ownership
+    # --------------------------------------------------
+
     if document_id is not None:
 
         document = db.scalar(
@@ -175,49 +179,31 @@ async def chat(
         db.add(assistant_message)
         db.commit()
 
-        # --------------------------------------------------
-        # Memory extraction
-        # --------------------------------------------------
+    # --------------------------------------------------
+    # Dispatch background memory processing
+    # --------------------------------------------------
 
     try:
 
-        with profile("chat.memory_extraction"):
-                
-            memory_extractor = MemoryExtractor()
+        with profile("chat.memory_task_dispatch"):
 
-            extracted_memory = memory_extractor.extract(
+            memory_task = process_memory.delay(
+                user_id=current_user.id,
                 user_message=request.question,
                 assistant_message=answer,
             )
 
-        if (
-            isinstance(extracted_memory, dict)
-                and extracted_memory.get("should_store") is True
-        ):
-
-            with profile("chat.memory_service_init"):
-                memory_service = MemoryService(db)
-
-            with profile("chat.memory_storage"):
-
-                memory_service.create_from_extraction(
-                    user_id=current_user.id,
-                    extracted_memory=extracted_memory,
-                )
-
-            logger.info("[MEMORY] Storage completed")
-
-        else:
-
-            logger.info(
-                "[MEMORY] No eligible memory to store"
-            )
+        logger.info(
+            "[MEMORY] Task queued | task_id=%s",
+            memory_task.id,
+        )
 
     except Exception:
 
-        db.rollback()
+        logger.exception(
+            "[MEMORY] Failed to queue memory task"
+        )
 
-        logger.exception("Memory processing failed")
     # --------------------------------------------------
     # Build response
     # --------------------------------------------------

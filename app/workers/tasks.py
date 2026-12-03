@@ -13,6 +13,9 @@ from app.services.document_processor import (
 
 from app.services.embedding_service import EmbeddingService
 from app.services.qdrant_service import QdrantService   
+from app.services.memory_extractor import MemoryExtractor
+from app.services.memory_service import MemoryService
+from app.core.profiler import profile, logger
 
 
 @celery_app.task
@@ -131,4 +134,78 @@ def process_document(document_id: int) -> None:
         raise
 
     finally:
+        db.close()
+
+@celery_app.task(name="app.workers.tasks.process_memory")
+def process_memory(
+    user_id: int,
+    user_message: str,
+    assistant_message: str,
+) -> dict:
+
+    db = SessionLocal()
+
+    try:
+
+        logger.info(
+            "[MEMORY TASK] Started | user_id=%s",
+            user_id,
+        )
+
+        with profile("worker.memory_extraction"):
+
+            memory_extractor = MemoryExtractor()
+
+            extracted_memory = memory_extractor.extract(
+                user_message=user_message,
+                assistant_message=assistant_message,
+            )
+
+        if (
+            not isinstance(extracted_memory, dict)
+            or extracted_memory.get("should_store") is not True
+        ):
+
+            logger.info(
+                "[MEMORY TASK] No eligible memory"
+            )
+
+            return {
+                "status": "skipped",
+                "user_id": user_id,
+            }
+
+        with profile("worker.memory_service_init"):
+
+            memory_service = MemoryService(db)
+
+        with profile("worker.memory_storage"):
+
+            memory_service.create_from_extraction(
+                user_id=user_id,
+                extracted_memory=extracted_memory,
+            )
+
+        logger.info(
+            "[MEMORY TASK] Storage completed | user_id=%s",
+            user_id,
+        )
+
+        return {
+            "status": "completed",
+            "user_id": user_id,
+        }
+
+    except Exception:
+
+        db.rollback()
+
+        logger.exception(
+            "[MEMORY TASK] Processing failed"
+        )
+
+        raise
+
+    finally:
+
         db.close()
