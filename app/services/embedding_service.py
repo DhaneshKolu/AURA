@@ -13,6 +13,7 @@ class EmbeddingService:
     _model_lock = Lock()
 
     def __init__(self):
+
         self.model = self._get_model()
 
     @classmethod
@@ -26,15 +27,46 @@ class EmbeddingService:
 
                     with profile("embedding.initialize"):
 
-                        cls._shared_model = SentenceTransformer(
-                            cls.MODEL_NAME
-                        )
+                        cls._shared_model = cls._load_model()
 
                     logger.info(
                         "[EMBEDDING] Shared model initialized"
                     )
 
         return cls._shared_model
+
+    @classmethod
+    def _load_model(cls):
+
+        try:
+
+            model = SentenceTransformer(
+                cls.MODEL_NAME,
+                local_files_only=True,
+            )
+
+            logger.info(
+                "[EMBEDDING] Model loaded from local cache"
+            )
+
+            return model
+
+        except OSError:
+
+            logger.warning(
+                "[EMBEDDING] Local model unavailable. "
+                "Attempting online loading."
+            )
+
+            model = SentenceTransformer(
+                cls.MODEL_NAME
+            )
+
+            logger.info(
+                "[EMBEDDING] Model loaded using online fallback"
+            )
+
+            return model
 
     def embed_text(self, text: str) -> list[float]:
 
