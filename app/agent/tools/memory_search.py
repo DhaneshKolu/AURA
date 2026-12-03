@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.memory_service import MemoryService
+from app.services.memory_intent import MemoryIntentService
+from datetime import datetime, timezone
 
 
 class MemorySearchTool(AgentTool):
@@ -28,6 +30,8 @@ class MemorySearchTool(AgentTool):
         """
 
         query_lower = query.lower()
+        if MemoryIntentService.is_learning_query(query):
+            return "SKILL"
 
         # -------------------------------------------------
         # GOAL
@@ -176,6 +180,7 @@ class MemorySearchTool(AgentTool):
                     # Track access because the memory
                     # was actually retrieved for the user.
                     memory.access_count += 1
+                    memory.last_accessed_at = datetime.now(timezone.utc)
 
                 if data:
                     db.commit()

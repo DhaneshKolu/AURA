@@ -1,4 +1,5 @@
 from app.agent.schemas import AgentPlan, PlanStep
+from app.services.memory_intent import MemoryIntentService
 
 
 class AgentPlanner:
@@ -152,8 +153,13 @@ class AgentPlanner:
         # Memory-related queries
         # --------------------------------
 
+                # --------------------------------
+        # Memory-related queries
+        # --------------------------------
+
         if (
-            "remember" in query_lower
+            MemoryIntentService.is_learning_query(query)
+            or "remember" in query_lower
             or "my goal" in query_lower
             or "career goal" in query_lower
             or "my preference" in query_lower
@@ -172,7 +178,6 @@ class AgentPlanner:
                     ),
                 ]
             )
-
         # --------------------------------
         # Default
         # --------------------------------
