@@ -27,6 +27,7 @@ class LLMService:
             "model": self.model,
             "prompt": prompt,
             "stream": False,
+            "keep_alive": "30m",
         }
 
         if json_mode:
