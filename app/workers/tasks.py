@@ -1,5 +1,4 @@
 from app.workers.celery_app import celery_app
-from app.workers.celery_app import celery_app
 from app.database.session import SessionLocal
 
 from app.models.document import Document, DocumentStatus
@@ -140,7 +139,7 @@ def process_document(document_id: int) -> None:
 def process_memory(
     user_id: int,
     user_message: str,
-    assistant_message: str,
+    assistant_message: str | None = None,
 ) -> dict:
 
     db = SessionLocal()
@@ -158,7 +157,6 @@ def process_memory(
 
             extracted_memory = memory_extractor.extract(
                 user_message=user_message,
-                assistant_message=assistant_message,
             )
 
         if (

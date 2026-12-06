@@ -202,10 +202,9 @@ async def chat(
             with profile("chat.memory_task_dispatch"):
 
                 memory_task = process_memory.delay(
-                    user_id=current_user.id,
-                    user_message=request.question,
-                    assistant_message=answer,
-                )
+                user_id=current_user.id,
+                user_message=request.question,
+            )
 
             logger.info(
                 "[MEMORY] Task queued | task_id=%s",
