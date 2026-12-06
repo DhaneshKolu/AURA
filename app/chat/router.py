@@ -18,7 +18,7 @@ from app.agent.service import AgentService
 from app.core.profiler import profile, logger
 
 from app.workers.tasks import process_memory
-
+from app.services.memory_eligibility import MemoryEligibilityService
 
 router = APIRouter(
     prefix="/chat",
@@ -180,30 +180,49 @@ async def chat(
         db.commit()
 
     # --------------------------------------------------
+    # Memory eligibility evaluation
+    # --------------------------------------------------
+
+    with profile("chat.memory_eligibility"):
+
+        should_process_memory = (
+            MemoryEligibilityService.should_process(
+                request.question
+            )
+        )
+
+    # --------------------------------------------------
     # Dispatch background memory processing
     # --------------------------------------------------
 
-    try:
+    if should_process_memory:
 
-        with profile("chat.memory_task_dispatch"):
+        try:
 
-            memory_task = process_memory.delay(
-                user_id=current_user.id,
-                user_message=request.question,
-                assistant_message=answer,
+            with profile("chat.memory_task_dispatch"):
+
+                memory_task = process_memory.delay(
+                    user_id=current_user.id,
+                    user_message=request.question,
+                    assistant_message=answer,
+                )
+
+            logger.info(
+                "[MEMORY] Task queued | task_id=%s",
+                memory_task.id,
             )
 
+        except Exception:
+
+            logger.exception(
+                "[MEMORY] Failed to queue memory task"
+            )
+
+    else:
+
         logger.info(
-            "[MEMORY] Task queued | task_id=%s",
-            memory_task.id,
+            "[MEMORY] Skipped by eligibility filter"
         )
-
-    except Exception:
-
-        logger.exception(
-            "[MEMORY] Failed to queue memory task"
-        )
-
     # --------------------------------------------------
     # Build response
     # --------------------------------------------------
