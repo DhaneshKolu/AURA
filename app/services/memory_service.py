@@ -5,22 +5,48 @@ from sqlalchemy.orm import Session
 from app.models.memory import Memory
 from app.services.embedding_service import EmbeddingService
 from app.services.qdrant_service import QdrantService
+import logging
+
+from app.services.memory_candidate_service import (
+    MemoryCandidateService,
+)
+
+from app.services.memory_decision_service import (
+    MemoryDecisionService,
+    MemoryAction,
+)
+
+from app.services.memory_temporal_service import (
+    MemoryTemporalService,
+)
+
+
+logger = logging.getLogger("uvicorn.error")
 
 
 class MemoryService:
 
     def __init__(self, db: Session):
+
         self.db = db
+
         self.embedding_service = EmbeddingService()
+
         self.qdrant_service = QdrantService()
 
-        # Make sure the memory collection exists
         self.qdrant_service.create_memory_collection()
+
+        self.candidate_service = MemoryCandidateService(
+            self
+        )
+
+        self.decision_service = MemoryDecisionService()
 
     # =========================================================
     # CREATE MEMORY
     # =========================================================
 
+    
     def create_memory(
         self,
         user_id: int,
@@ -28,41 +54,117 @@ class MemoryService:
         memory_type: str = "FACT",
         importance_score: float = 0.5,
     ):
-        """
-        Create a persistent memory.
 
-        Before creating a new memory, perform a basic
-        semantic duplicate check for the same user.
-        """
+        if not isinstance(content, str) or not content.strip():
+            raise ValueError("Invalid memory content")
 
-        # ---------------------------------------------------------
-        # BASIC DUPLICATE CHECK
-        # ---------------------------------------------------------
+        if not isinstance(memory_type, str) or not memory_type.strip():
+            raise ValueError("Invalid memory type")
 
-        existing_memories = self.search_memories(
+        content = content.strip()
+        memory_type = memory_type.strip().upper()
+
+        # =================================================
+        # 1. SEMANTIC CANDIDATE SELECTION
+        # =================================================
+
+        candidates = self.candidate_service.select_candidates(
             user_id=user_id,
-            query=content,
-            top_k=1,
-            track_access=False,
+            content=content,
         )
 
-        if existing_memories:
+        # =================================================
+        # 2. MEMORY DECISION
+        # =================================================
 
-            best_match = existing_memories[0]
+        decision = self.decision_service.decide(
+            user_id=user_id,
+            content=content,
+            memory_type=memory_type,
+            candidates=candidates,
+        )
 
-            similarity_score = best_match["score"]
+        action = decision["action"]
 
-            # Basic duplicate threshold.
-            #
-            # This is intentionally simple for Phase 5.
-            # Advanced semantic consolidation belongs to Semester 2.
+        logger.info(
+            "[MEMORY DECISION] user_id=%s | action=%s "
+            "| candidates=%s | hybrid_checks=%s",
+            user_id,
+            action,
+            len(candidates),
+            decision["relationship_checks"],
+        )
 
-            if similarity_score >= 0.90:
-                return best_match["memory"]
+        # =================================================
+        # 3. VERIFIED DUPLICATE + TEMPORAL SAFEGUARD
+        # =================================================
 
-        # ---------------------------------------------------------
-        # CREATE NEW MEMORY
-        # ---------------------------------------------------------
+        if action == MemoryAction.REUSE_CANDIDATE.value:
+
+            latest_memory = self.get_latest_memory(
+                user_id=user_id
+            )
+
+            verified_ids = set(
+                decision["verified_memory_ids"]
+            )
+
+            for candidate in candidates:
+
+                existing_memory = candidate["memory"]
+
+                if existing_memory.id not in verified_ids:
+                    continue
+
+                can_reuse = MemoryTemporalService.can_reuse(
+                    user_id=user_id,
+                    candidate=existing_memory,
+                    latest_memory=latest_memory,
+                )
+
+                if can_reuse:
+
+                    logger.info(
+                        "[MEMORY STORAGE] REUSED | memory_id=%s",
+                        existing_memory.id,
+                    )
+
+                    return existing_memory
+
+            logger.info(
+                "[MEMORY STORAGE] Temporal safeguard "
+                "prevented duplicate reuse"
+            )
+
+        # =================================================
+        # 4. CONFLICT PRESERVATION
+        # =================================================
+
+        if action == MemoryAction.REVIEW_CONFLICT.value:
+
+            logger.info(
+                "[MEMORY CONFLICT] user_id=%s | existing_ids=%s",
+                user_id,
+                decision["conflict_memory_ids"],
+            )
+
+            # Preserve both assertions.
+            # Conflict resolution will be implemented
+            # in the next development stage.
+
+        # =================================================
+        # 5. GENERATE EMBEDDING
+        # =================================================
+
+        embedding = (
+            self.embedding_service.generate_embedding(
+                content
+            )
+        )
+
+        # =================================================
+        # 6. CREATE POSTGRESQL RECORD
+        # =================================================
 
         memory = Memory(
             user_id=user_id,
@@ -76,13 +178,11 @@ class MemoryService:
         self.db.commit()
         self.db.refresh(memory)
 
-        try:
+        # =================================================
+        # 7. CREATE QDRANT VECTOR
+        # =================================================
 
-            embedding = (
-                self.embedding_service.generate_embedding(
-                    content
-                )
-            )
+        try:
 
             self.qdrant_service.upsert_memory(
                 memory_id=memory.id,
@@ -99,7 +199,15 @@ class MemoryService:
 
             raise
 
+        logger.info(
+            "[MEMORY STORAGE] CREATED | memory_id=%s "
+            "| user_id=%s",
+            memory.id,
+            user_id,
+        )
+
         return memory
+
 
     # =========================================================
     # GET ONE MEMORY
@@ -454,4 +562,20 @@ class MemoryService:
             content=content,
             memory_type=memory_type,
             importance_score=importance_score,
+        )
+    def get_latest_memory(
+        self,
+        user_id: int,
+    ):
+
+        return (
+            self.db.query(Memory)
+            .filter(
+                Memory.user_id == user_id
+            )
+            .order_by(
+                Memory.created_at.desc(),
+                Memory.id.desc(),
+            )
+            .first()
         )
