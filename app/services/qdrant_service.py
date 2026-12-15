@@ -7,6 +7,7 @@ from qdrant_client.models import (
     Filter,
     FieldCondition,
     MatchValue,
+    HasIdCondition,
 )
 
 from app.core.config import settings
@@ -261,29 +262,43 @@ class QdrantService:
     # MEMORY SEARCH
     # =========================================================
 
+    
     def search_memories(
         self,
         query_vector: list[float],
         user_id: int,
         limit: int = 5,
+        allowed_memory_ids: list[int] | None = None,
     ):
-        """
-        Perform semantic search over user memories.
 
-        IMPORTANT:
-        Search is always restricted to the authenticated
-        user's memories.
-        """
+        if limit <= 0:
+            return []
+
+        conditions = [
+            FieldCondition(
+                key="user_id",
+                match=MatchValue(
+                    value=user_id
+                ),
+            )
+        ]
+
+        # Restrict semantic search to memories
+        # approved by PostgreSQL.
+
+        if allowed_memory_ids is not None:
+
+            if not allowed_memory_ids:
+                return []
+
+            conditions.append(
+                HasIdCondition(
+                    has_id=allowed_memory_ids
+                )
+            )
 
         query_filter = Filter(
-            must=[
-                FieldCondition(
-                    key="user_id",
-                    match=MatchValue(
-                        value=user_id
-                    ),
-                )
-            ]
+            must=conditions
         )
 
         results = self.client.query_points(
@@ -302,18 +317,10 @@ class QdrantService:
 
             memories.append(
                 {
-                    "memory_id": payload.get(
-                        "memory_id"
-                    ),
-                    "user_id": payload.get(
-                        "user_id"
-                    ),
-                    "content": payload.get(
-                        "content"
-                    ),
-                    "memory_type": payload.get(
-                        "memory_type"
-                    ),
+                    "memory_id": point.id,
+                    "user_id": payload.get("user_id"),
+                    "content": payload.get("content"),
+                    "memory_type": payload.get("memory_type"),
                     "score": point.score,
                 }
             )

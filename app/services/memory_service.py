@@ -16,8 +16,18 @@ from app.services.memory_decision_service import (
     MemoryAction,
 )
 
-from app.services.memory_temporal_service import (
-    MemoryTemporalService,
+from app.memory.constants import MemoryStatus
+
+from app.services.memory_conflict_resolution import (
+    MemoryConflictResolutionService,
+)
+
+from app.services.memory_state_transition import (
+    MemoryStateTransitionService,
+)
+
+from app.services.memory_duplicate_verification import (
+    MemoryDuplicateVerificationService,
 )
 
 
@@ -41,12 +51,40 @@ class MemoryService:
         )
 
         self.decision_service = MemoryDecisionService()
+    
+    def get_active_memories(
+        self,
+        user_id: int,
+        memory_type: str | None = None,
+        lock: bool = False,
+    ):
+
+        query = self.db.query(Memory).filter(
+            Memory.user_id == user_id,
+            Memory.status == MemoryStatus.ACTIVE.value,
+        )
+
+        if memory_type is not None:
+
+            query = query.filter(
+                Memory.memory_type == memory_type
+            )
+
+        query = query.order_by(
+            Memory.created_at.desc(),
+            Memory.id.desc(),
+        )
+
+        if lock:
+            query = query.with_for_update()
+
+        return query.all()
+
 
     # =========================================================
     # CREATE MEMORY
     # =========================================================
 
-    
     def create_memory(
         self,
         user_id: int,
@@ -64,125 +102,238 @@ class MemoryService:
         content = content.strip()
         memory_type = memory_type.strip().upper()
 
-        # =================================================
-        # 1. SEMANTIC CANDIDATE SELECTION
-        # =================================================
-
-        candidates = self.candidate_service.select_candidates(
-            user_id=user_id,
-            content=content,
-        )
-
-        # =================================================
-        # 2. MEMORY DECISION
-        # =================================================
-
-        decision = self.decision_service.decide(
-            user_id=user_id,
-            content=content,
-            memory_type=memory_type,
-            candidates=candidates,
-        )
-
-        action = decision["action"]
-
-        logger.info(
-            "[MEMORY DECISION] user_id=%s | action=%s "
-            "| candidates=%s | hybrid_checks=%s",
-            user_id,
-            action,
-            len(candidates),
-            decision["relationship_checks"],
-        )
-
-        # =================================================
-        # 3. VERIFIED DUPLICATE + TEMPORAL SAFEGUARD
-        # =================================================
-
-        if action == MemoryAction.REUSE_CANDIDATE.value:
-
-            latest_memory = self.get_latest_memory(
-                user_id=user_id
-            )
-
-            verified_ids = set(
-                decision["verified_memory_ids"]
-            )
-
-            for candidate in candidates:
-
-                existing_memory = candidate["memory"]
-
-                if existing_memory.id not in verified_ids:
-                    continue
-
-                can_reuse = MemoryTemporalService.can_reuse(
-                    user_id=user_id,
-                    candidate=existing_memory,
-                    latest_memory=latest_memory,
-                )
-
-                if can_reuse:
-
-                    logger.info(
-                        "[MEMORY STORAGE] REUSED | memory_id=%s",
-                        existing_memory.id,
-                    )
-
-                    return existing_memory
-
-            logger.info(
-                "[MEMORY STORAGE] Temporal safeguard "
-                "prevented duplicate reuse"
-            )
-
-        # =================================================
-        # 4. CONFLICT PRESERVATION
-        # =================================================
-
-        if action == MemoryAction.REVIEW_CONFLICT.value:
-
-            logger.info(
-                "[MEMORY CONFLICT] user_id=%s | existing_ids=%s",
-                user_id,
-                decision["conflict_memory_ids"],
-            )
-
-            # Preserve both assertions.
-            # Conflict resolution will be implemented
-            # in the next development stage.
-
-        # =================================================
-        # 5. GENERATE EMBEDDING
-        # =================================================
-
-        embedding = (
-            self.embedding_service.generate_embedding(
-                content
-            )
-        )
-
-        # =================================================
-        # 6. CREATE POSTGRESQL RECORD
-        # =================================================
-
-        memory = Memory(
-            user_id=user_id,
-            content=content,
-            memory_type=memory_type,
-            importance_score=importance_score,
-            access_count=0,
-        )
-
-        self.db.add(memory)
-        self.db.commit()
-        self.db.refresh(memory)
-
-        # =================================================
-        # 7. CREATE QDRANT VECTOR
-        # =================================================
+        vector_id = None
+        commit_started = False
 
         try:
+
+            # =============================================
+            # 1. SERIALIZE MEMORY CREATION PER USER
+            # =============================================
+
+            from app.models.user import User
+
+            user = (
+                self.db.query(User)
+                .filter(User.id == user_id)
+                .with_for_update()
+                .first()
+            )
+
+            if user is None:
+                raise ValueError("Invalid user")
+
+            # =============================================
+            # 2. RETRIEVE SAME-TYPE ACTIVE MEMORIES
+            # =============================================
+
+            active_memories = self.get_active_memories(
+                user_id=user_id,
+                memory_type=memory_type,
+                lock=True,
+            )
+
+            verified_conflicts = []
+            verified_duplicates = []
+
+            # =============================================
+            # 3. DETERMINISTIC VERIFICATION
+            # =============================================
+
+            for existing in active_memories:
+
+                is_conflict = (
+                    MemoryConflictResolutionService.verify(
+                        existing_content=existing.content,
+                        incoming_content=content,
+                        existing_type=existing.memory_type,
+                        incoming_type=memory_type,
+                    )
+                )
+
+                if is_conflict:
+
+                    verified_conflicts.append(existing)
+
+                    continue
+
+                is_duplicate = (
+                    MemoryDuplicateVerificationService.verify(
+                        existing_content=existing.content,
+                        incoming_content=content,
+                        existing_type=existing.memory_type,
+                        incoming_type=memory_type,
+                    )
+                )
+
+                if is_duplicate:
+
+                    verified_duplicates.append(existing)
+
+            # =============================================
+            # 4. SEMANTIC RELATIONSHIP ANALYSIS
+            # =============================================
+
+            candidates = (
+                self.candidate_service.select_candidates(
+                    user_id=user_id,
+                    content=content,
+                )
+            )
+
+            candidates = [
+                candidate
+                for candidate in candidates
+                if candidate["memory"].status
+                == MemoryStatus.ACTIVE.value
+            ]
+
+            decision = self.decision_service.decide(
+                user_id=user_id,
+                content=content,
+                memory_type=memory_type,
+                candidates=candidates,
+            )
+
+            verified_conflict_ids = {
+                memory.id
+                for memory in verified_conflicts
+            }
+
+            unresolved_conflict_ids = (
+                set(decision["conflict_memory_ids"])
+                - verified_conflict_ids
+            )
+
+            logger.info(
+                "[MEMORY DECISION] user_id=%s "
+                "| action=%s | duplicates=%s "
+                "| verified_conflicts=%s "
+                "| unresolved_conflicts=%s "
+                "| hybrid_checks=%s",
+                user_id,
+                decision["action"],
+                len(verified_duplicates),
+                len(verified_conflicts),
+                len(unresolved_conflict_ids),
+                decision["relationship_checks"],
+            )
+
+            # =============================================
+            # 5. CONFIRM VERIFIED ACTIVE DUPLICATE
+            # =============================================
+
+            if (
+                verified_duplicates
+                and not verified_conflicts
+                and not unresolved_conflict_ids
+            ):
+
+                existing = verified_duplicates[0]
+
+                confirmed = (
+                    MemoryStateTransitionService.confirm(
+                        memory=existing,
+                        user_id=user_id,
+                        incoming_content=content,
+                        incoming_type=memory_type,
+                    )
+                )
+
+                if not confirmed:
+
+                    raise RuntimeError(
+                        "Verified memory confirmation failed"
+                    )
+
+                commit_started = True
+
+                self.db.commit()
+
+                self.db.refresh(existing)
+
+                logger.info(
+                    "[MEMORY STORAGE] CONFIRMED "
+                    "| memory_id=%s | confirmations=%s",
+                    existing.id,
+                    existing.confirmation_count,
+                )
+
+                return existing
+
+            # =============================================
+            # 6. GENERATE REPLACEMENT EMBEDDING
+            # =============================================
+
+            embedding = (
+                self.embedding_service.generate_embedding(
+                    content
+                )
+            )
+
+            # Unresolved conflicts are preserved but
+            # should not automatically replace memories.
+
+            status = MemoryStatus.ACTIVE.value
+
+            if unresolved_conflict_ids:
+
+                status = MemoryStatus.CONFLICTED.value
+
+            # =============================================
+            # 7. CREATE NEW MEMORY WITHOUT COMMITTING
+            # =============================================
+
+            memory = Memory(
+                user_id=user_id,
+                content=content,
+                memory_type=memory_type,
+                importance_score=importance_score,
+                access_count=0,
+                status=status,
+                confirmation_count=1,
+                last_confirmed_at=datetime.now(timezone.utc),
+            )
+
+            self.db.add(memory)
+
+            self.db.flush()
+
+            vector_id = memory.id
+
+            superseded_ids = []
+
+            # =============================================
+            # 8. APPLY VERIFIED STATE TRANSITIONS
+            # =============================================
+
+            if status == MemoryStatus.ACTIVE.value:
+
+                for existing in verified_conflicts:
+
+                    transitioned = (
+                        MemoryStateTransitionService.supersede(
+                            existing_memory=existing,
+                            replacement_memory=memory,
+                        )
+                    )
+
+                    if not transitioned:
+
+                        raise RuntimeError(
+                            "Verified state transition failed "
+                            f"for memory {existing.id}"
+                        )
+
+                    superseded_ids.append(existing.id)
+
+            # Validate SQL changes before vector insertion.
+
+            self.db.flush()
+
+            # =============================================
+            # 9. CREATE QDRANT VECTOR
+            # =============================================
 
             self.qdrant_service.upsert_memory(
                 memory_id=memory.id,
@@ -192,21 +343,69 @@ class MemoryService:
                 embedding=embedding,
             )
 
+            # =============================================
+            # 10. COMMIT POSTGRESQL TRANSACTION
+            # =============================================
+
+            commit_started = True
+
+            self.db.commit()
+
+            self.db.refresh(memory)
+
+            logger.info(
+                "[MEMORY STORAGE] CREATED "
+                "| memory_id=%s | status=%s "
+                "| superseded_ids=%s",
+                memory.id,
+                memory.status,
+                superseded_ids,
+            )
+
+            return memory
+
         except Exception:
 
-            self.db.delete(memory)
-            self.db.commit()
+            self.db.rollback()
+
+            # Cleanup is safe before a commit attempt.
+            # A failed commit may have an uncertain outcome.
+
+            if vector_id is not None and not commit_started:
+
+                try:
+
+                    self.qdrant_service.delete_memory(
+                        memory_id=vector_id
+                    )
+
+                except Exception:
+
+                    logger.exception(
+                        "[MEMORY STORAGE] Vector cleanup "
+                        "failed | memory_id=%s",
+                        vector_id,
+                    )
+
+            elif vector_id is not None and commit_started:
+
+                logger.error(
+                    "[MEMORY STORAGE] Verify database/vector "
+                    "consistency | memory_id=%s",
+                    vector_id,
+                )
+
+            logger.exception(
+                "[MEMORY STORAGE] Operation failed "
+                "| user_id=%s",
+                user_id,
+            )
 
             raise
 
-        logger.info(
-            "[MEMORY STORAGE] CREATED | memory_id=%s "
-            "| user_id=%s",
-            memory.id,
-            user_id,
-        )
+    
+    
 
-        return memory
 
 
     # =========================================================
@@ -258,28 +457,30 @@ class MemoryService:
     # GET USER MEMORIES BY TYPE
     # =========================================================
 
+    
     def get_user_memories_by_type(
         self,
         user_id: int,
         memory_type: str,
+        active_only: bool = True,
     ):
-        """
-        Retrieve memories of a specific type belonging
-        to the authenticated user.
 
-        Results are ordered by importance first and then
-        by creation time.
-        """
+        query = self.db.query(Memory).filter(
+            Memory.user_id == user_id,
+            Memory.memory_type == memory_type,
+        )
+
+        if active_only:
+
+            query = query.filter(
+                Memory.status == MemoryStatus.ACTIVE.value
+            )
 
         return (
-            self.db.query(Memory)
-            .filter(
-                Memory.user_id == user_id,
-                Memory.memory_type == memory_type,
-            )
-            .order_by(
+            query.order_by(
                 Memory.importance_score.desc(),
                 Memory.created_at.desc(),
+                Memory.id.desc(),
             )
             .all()
         )
@@ -400,6 +601,7 @@ class MemoryService:
     # SEMANTIC MEMORY SEARCH
     # =========================================================
 
+    
     def search_memories(
         self,
         user_id: int,
@@ -407,23 +609,35 @@ class MemoryService:
         top_k: int = 5,
         track_access: bool = True,
         similarity_threshold: float = 0.45,
+        active_only: bool = True,
     ):
-        """
-        Search relevant memories using semantic similarity.
 
-        Memories below the similarity threshold are ignored.
+        if not isinstance(query, str) or not query.strip():
+            return []
 
-        track_access=True:
-            Used when memory is actually retrieved for answering
-            a user query.
+        if top_k <= 0:
+            return []
 
-        track_access=False:
-            Used internally for duplicate detection.
-        """
+        # =============================================
+        # 1. RETRIEVE ALLOWED MEMORY IDS
+        # =============================================
 
-        # ---------------------------------------------------------
-        # 1. GENERATE QUERY EMBEDDING
-        # ---------------------------------------------------------
+        allowed_memory_ids = None
+
+        if active_only:
+
+            allowed_memory_ids = (
+                self.get_active_memory_ids(
+                    user_id=user_id
+                )
+            )
+
+            if not allowed_memory_ids:
+                return []
+
+        # =============================================
+        # 2. GENERATE QUERY EMBEDDING
+        # =============================================
 
         query_embedding = (
             self.embedding_service.generate_embedding(
@@ -431,48 +645,36 @@ class MemoryService:
             )
         )
 
-        # ---------------------------------------------------------
-        # 2. SEARCH QDRANT
-        # ---------------------------------------------------------
+        # =============================================
+        # 3. FILTERED QDRANT SEARCH
+        # =============================================
 
         results = (
             self.qdrant_service.search_memories(
                 query_vector=query_embedding,
                 user_id=user_id,
                 limit=top_k,
+                allowed_memory_ids=allowed_memory_ids,
             )
         )
 
         memories = []
 
-        # ---------------------------------------------------------
-        # 3. PROCESS RESULTS
-        # ---------------------------------------------------------
+        # =============================================
+        # 4. VALIDATE POSTGRESQL RECORDS
+        # =============================================
 
         for result in results:
 
-            memory_id = result.get(
-                "memory_id"
-            )
+            memory_id = result.get("memory_id")
 
             if memory_id is None:
                 continue
 
-            score = result.get(
-                "score",
-                0.0,
-            )
-
-            # -----------------------------------------------------
-            # RELEVANCE FILTER
-            # -----------------------------------------------------
+            score = result.get("score", 0.0)
 
             if score < similarity_threshold:
                 continue
-
-            # -----------------------------------------------------
-            # GET MEMORY FROM POSTGRESQL
-            # -----------------------------------------------------
 
             memory = self.get_memory(
                 user_id=user_id,
@@ -482,9 +684,22 @@ class MemoryService:
             if memory is None:
                 continue
 
-            # -----------------------------------------------------
-            # ACCESS TRACKING
-            # -----------------------------------------------------
+            # Refresh the authoritative SQL state.
+
+            self.db.refresh(memory)
+
+            # Secondary lifecycle verification.
+
+            if (
+                active_only
+                and memory.status
+                != MemoryStatus.ACTIVE.value
+            ):
+                continue
+
+            # =========================================
+            # 5. ACCESS TRACKING
+            # =========================================
 
             if track_access:
 
@@ -501,14 +716,16 @@ class MemoryService:
                 }
             )
 
-        # ---------------------------------------------------------
-        # 4. COMMIT ACCESS TRACKING
-        # ---------------------------------------------------------
+        # =============================================
+        # 6. PERSIST ACCESS METADATA
+        # =============================================
 
-        if track_access:
+        if track_access and memories:
+
             self.db.commit()
 
         return memories
+
 
     # =========================================================
     # CREATE MEMORY FROM EXTRACTION
@@ -563,6 +780,26 @@ class MemoryService:
             memory_type=memory_type,
             importance_score=importance_score,
         )
+    
+    def get_active_memory_ids(
+        self,
+        user_id: int,
+    ) -> list[int]:
+
+        rows = (
+            self.db.query(Memory.id)
+            .filter(
+                Memory.user_id == user_id,
+                Memory.status == MemoryStatus.ACTIVE.value,
+            )
+            .all()
+        )
+
+        return [
+            row[0]
+            for row in rows
+        ]
+
     def get_latest_memory(
         self,
         user_id: int,
