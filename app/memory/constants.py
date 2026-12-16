@@ -11,3 +11,14 @@ class MemoryStatus(str, Enum):
     CONFLICTED = "CONFLICTED"
 
     ARCHIVED = "ARCHIVED"
+
+
+class ConsolidationStatus(str, Enum):
+
+    PENDING = "PENDING"
+
+    ACTIVE = "ACTIVE"
+
+    INVALIDATED = "INVALIDATED"
+
+    REJECTED = "REJECTED"

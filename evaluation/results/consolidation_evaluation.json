@@ -1,0 +1,2465 @@
+{
+  "dataset_version": "consolidation_v1",
+  "classification_metrics": {
+    "total_cases": 60,
+    "true_positives": 30,
+    "true_negatives": 30,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "accuracy": 100.0,
+    "precision": 100.0,
+    "recall": 100.0,
+    "f1_score": 100.0,
+    "false_positive_rate": 0.0,
+    "false_negative_rate": 0.0,
+    "acceptance_rate": 50.0
+  },
+  "information_metrics": {
+    "accepted_groups": 30,
+    "validated_groups": 32,
+    "average_accepted_preservation_rate": 100.0,
+    "average_accepted_unsupported_information_rate": 0.0,
+    "average_validated_preservation_rate": 100.0,
+    "average_validated_unsupported_information_rate": 1.3021,
+    "original_word_count": 541,
+    "optimized_word_count": 251,
+    "average_word_reduction": 50.0133,
+    "aggregate_word_reduction": 53.6044,
+    "original_memory_records": 98,
+    "optimized_context_records": 30,
+    "context_record_reduction": 69.3878
+  },
+  "latency_metrics": {
+    "average_pipeline_ms": 0.1892,
+    "average_accepted_pipeline_ms": 0.3421,
+    "average_rejected_pipeline_ms": 0.0363,
+    "total_pipeline_ms": 11.3524,
+    "minimum_pipeline_ms": 0.0007,
+    "maximum_pipeline_ms": 1.0113
+  },
+  "category_metrics": {
+    "compatible_two_sources": {
+      "total_cases": 10,
+      "true_positives": 10,
+      "true_negatives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1_score": 100.0,
+      "false_positive_rate": null,
+      "false_negative_rate": 0.0,
+      "acceptance_rate": 100.0
+    },
+    "compatible_three_sources": {
+      "total_cases": 8,
+      "true_positives": 8,
+      "true_negatives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1_score": 100.0,
+      "false_positive_rate": null,
+      "false_negative_rate": 0.0,
+      "acceptance_rate": 100.0
+    },
+    "compatible_four_sources": {
+      "total_cases": 6,
+      "true_positives": 6,
+      "true_negatives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1_score": 100.0,
+      "false_positive_rate": null,
+      "false_negative_rate": 0.0,
+      "acceptance_rate": 100.0
+    },
+    "compatible_five_sources": {
+      "total_cases": 6,
+      "true_positives": 6,
+      "true_negatives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": 100.0,
+      "recall": 100.0,
+      "f1_score": 100.0,
+      "false_positive_rate": null,
+      "false_negative_rate": 0.0,
+      "acceptance_rate": 100.0
+    },
+    "different_topics": {
+      "total_cases": 5,
+      "true_positives": 0,
+      "true_negatives": 5,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": null,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": null,
+      "acceptance_rate": 0.0
+    },
+    "redundant_information": {
+      "total_cases": 5,
+      "true_positives": 0,
+      "true_negatives": 5,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": null,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": null,
+      "acceptance_rate": 0.0
+    },
+    "negation_contradiction": {
+      "total_cases": 5,
+      "true_positives": 0,
+      "true_negatives": 5,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": null,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": null,
+      "acceptance_rate": 0.0
+    },
+    "temporal_changes": {
+      "total_cases": 5,
+      "true_positives": 0,
+      "true_negatives": 5,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": null,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": null,
+      "acceptance_rate": 0.0
+    },
+    "unsupported_memory_types": {
+      "total_cases": 5,
+      "true_positives": 0,
+      "true_negatives": 5,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": null,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": null,
+      "acceptance_rate": 0.0
+    },
+    "ownership_lifecycle": {
+      "total_cases": 5,
+      "true_positives": 0,
+      "true_negatives": 5,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "accuracy": 100.0,
+      "precision": null,
+      "recall": null,
+      "f1_score": null,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": null,
+      "acceptance_rate": 0.0
+    }
+  },
+  "incorrect_predictions": [],
+  "case_results": [
+    {
+      "case_id": 1,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Redis",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Redis for caching.",
+      "original_word_count": 10,
+      "optimized_word_count": 6,
+      "word_reduction_percentage": 40.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.5050000036135316,
+      "generation_ms": 0.10209999163635075,
+      "validation_ms": 0.10579999070614576,
+      "total_ms": 0.7168999873101711
+    },
+    {
+      "case_id": 2,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Python",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Python for automation.",
+      "original_word_count": 10,
+      "optimized_word_count": 6,
+      "word_reduction_percentage": 40.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.03290001768618822,
+      "generation_ms": 0.04949999856762588,
+      "validation_ms": 0.06500000017695129,
+      "total_ms": 0.15049998182803392
+    },
+    {
+      "case_id": 3,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Java",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for backend development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Java for backend development.",
+      "original_word_count": 11,
+      "optimized_word_count": 7,
+      "word_reduction_percentage": 36.3636,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.031000003218650818,
+      "generation_ms": 0.04579999949783087,
+      "validation_ms": 0.050000002374872565,
+      "total_ms": 0.12919999426230788
+    },
+    {
+      "case_id": 4,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Docker",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for containerization.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Docker for containerization.",
+      "original_word_count": 10,
+      "optimized_word_count": 6,
+      "word_reduction_percentage": 40.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.028000009479001164,
+      "generation_ms": 0.04220000118948519,
+      "validation_ms": 0.044899992644786835,
+      "total_ms": 0.11680001625791192
+    },
+    {
+      "case_id": 5,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Kubernetes",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Kubernetes.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Kubernetes for orchestration.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Kubernetes for orchestration.",
+      "original_word_count": 10,
+      "optimized_word_count": 6,
+      "word_reduction_percentage": 40.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.029499991796910763,
+      "generation_ms": 0.04499999340623617,
+      "validation_ms": 0.04499999340623617,
+      "total_ms": 0.12119999155402184
+    },
+    {
+      "case_id": 6,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about PostgreSQL",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning PostgreSQL.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for database management.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning PostgreSQL for database management.",
+      "original_word_count": 11,
+      "optimized_word_count": 7,
+      "word_reduction_percentage": 36.3636,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.029600021662190557,
+      "generation_ms": 0.045199994929134846,
+      "validation_ms": 0.04679997800849378,
+      "total_ms": 0.12340000830590725
+    },
+    {
+      "case_id": 7,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about React",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning React.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning React for frontend development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning React for frontend development.",
+      "original_word_count": 11,
+      "optimized_word_count": 7,
+      "word_reduction_percentage": 36.3636,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.029399991035461426,
+      "generation_ms": 0.04320000880397856,
+      "validation_ms": 0.045100023271515965,
+      "total_ms": 0.1194999786093831
+    },
+    {
+      "case_id": 8,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Git",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Git.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Git for version control.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Git for version control.",
+      "original_word_count": 11,
+      "optimized_word_count": 7,
+      "word_reduction_percentage": 36.3636,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.028499984182417393,
+      "generation_ms": 0.04230000195093453,
+      "validation_ms": 0.04640000406652689,
+      "total_ms": 0.11910000466741621
+    },
+    {
+      "case_id": 9,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about Linux",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Linux.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for system administration.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Linux for system administration.",
+      "original_word_count": 11,
+      "optimized_word_count": 7,
+      "word_reduction_percentage": 36.3636,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.032800016924738884,
+      "generation_ms": 0.04849999095313251,
+      "validation_ms": 0.046900007873773575,
+      "total_ms": 0.1297999988310039
+    },
+    {
+      "case_id": 10,
+      "category": "compatible_two_sources",
+      "description": "General and specific knowledge about FastAPI",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning FastAPI.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning FastAPI for API development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning FastAPI for API development.",
+      "original_word_count": 11,
+      "optimized_word_count": 7,
+      "word_reduction_percentage": 36.3636,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.029000017093494534,
+      "generation_ms": 0.04379998426884413,
+      "validation_ms": 0.04430001717992127,
+      "total_ms": 0.11869997251778841
+    },
+    {
+      "case_id": 11,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for Redis",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for sessions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Redis for caching and sessions.",
+      "original_word_count": 16,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 50.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06399999256245792,
+      "generation_ms": 0.08749999688006938,
+      "validation_ms": 0.08460000390186906,
+      "total_ms": 0.23790000705048442
+    },
+    {
+      "case_id": 12,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for Python",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for data analysis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Python for automation and data analysis.",
+      "original_word_count": 17,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 47.0588,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06640001083724201,
+      "generation_ms": 0.08519997936673462,
+      "validation_ms": 0.08779999916441739,
+      "total_ms": 0.2415000053588301
+    },
+    {
+      "case_id": 13,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for Java",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for backend development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for concurrency.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Java for backend development and concurrency.",
+      "original_word_count": 17,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 47.0588,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06350001785904169,
+      "generation_ms": 0.08359999628737569,
+      "validation_ms": 0.08719999459572136,
+      "total_ms": 0.23609999334439635
+    },
+    {
+      "case_id": 14,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for Docker",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for testing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Docker for deployment and testing.",
+      "original_word_count": 16,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 50.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06229997961781919,
+      "generation_ms": 0.08220001473091543,
+      "validation_ms": 0.08900000830180943,
+      "total_ms": 0.23529998725280166
+    },
+    {
+      "case_id": 15,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for Kubernetes",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Kubernetes.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Kubernetes for scaling.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Kubernetes for orchestration.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Kubernetes for scaling and orchestration.",
+      "original_word_count": 16,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 50.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06489999941550195,
+      "generation_ms": 0.08319999324157834,
+      "validation_ms": 0.08440000237897038,
+      "total_ms": 0.2342999796383083
+    },
+    {
+      "case_id": 16,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for PostgreSQL",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning PostgreSQL.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for indexing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for transactions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning PostgreSQL for indexing and transactions.",
+      "original_word_count": 16,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 50.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06269998266361654,
+      "generation_ms": 0.08250001701526344,
+      "validation_ms": 0.08420000085607171,
+      "total_ms": 0.23109998437575996
+    },
+    {
+      "case_id": 17,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for React",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning React.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning React for components.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning React for state management.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning React for components and state management.",
+      "original_word_count": 17,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 47.0588,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.07390000973828137,
+      "generation_ms": 0.10149998706765473,
+      "validation_ms": 0.08970001363195479,
+      "total_ms": 0.2682000049389899
+    },
+    {
+      "case_id": 18,
+      "category": "compatible_three_sources",
+      "description": "Complementary learning purposes for Linux",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Linux.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for networking.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for administration.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Linux for networking and administration.",
+      "original_word_count": 16,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 50.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.06120000034570694,
+      "generation_ms": 0.08140000863932073,
+      "validation_ms": 0.08689999231137335,
+      "total_ms": 0.23120001424103975
+    },
+    {
+      "case_id": 19,
+      "category": "compatible_four_sources",
+      "description": "Three distinct learning purposes for Redis",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 4,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for sessions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for messaging.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Redis for caching, sessions, and messaging.",
+      "original_word_count": 22,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 59.0909,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.15040001017041504,
+      "generation_ms": 0.17970000044442713,
+      "validation_ms": 0.17579999985173345,
+      "total_ms": 0.5079999973531812
+    },
+    {
+      "case_id": 20,
+      "category": "compatible_four_sources",
+      "description": "Three distinct learning purposes for Python",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 4,
+      "original_memories": [
+        {
+          "content": "I am learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for scripting.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for testing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Python for automation, scripting, and testing.",
+      "original_word_count": 22,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 59.0909,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.13880000915378332,
+      "generation_ms": 0.13830000534653664,
+      "validation_ms": 0.13979998766444623,
+      "total_ms": 0.41870001587085426
+    },
+    {
+      "case_id": 21,
+      "category": "compatible_four_sources",
+      "description": "Three distinct learning purposes for Java",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 4,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for concurrency.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for networking.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for backend development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Java for concurrency, networking, and backend development.",
+      "original_word_count": 23,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 56.5217,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.11860000086016953,
+      "generation_ms": 0.1399999891873449,
+      "validation_ms": 0.14330001431517303,
+      "total_ms": 0.40370001806877553
+    },
+    {
+      "case_id": 22,
+      "category": "compatible_four_sources",
+      "description": "Three distinct learning purposes for Docker",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 4,
+      "original_memories": [
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for testing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for isolation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Docker for deployment, testing, and isolation.",
+      "original_word_count": 22,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 59.0909,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.11029999586753547,
+      "generation_ms": 0.13719999697059393,
+      "validation_ms": 0.13840000610798597,
+      "total_ms": 0.387699983548373
+    },
+    {
+      "case_id": 23,
+      "category": "compatible_four_sources",
+      "description": "Three distinct learning purposes for PostgreSQL",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 4,
+      "original_memories": [
+        {
+          "content": "I am learning PostgreSQL.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for indexing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for transactions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for replication.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning PostgreSQL for indexing, transactions, and replication.",
+      "original_word_count": 22,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 59.0909,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.11449999874457717,
+      "generation_ms": 0.142700009746477,
+      "validation_ms": 0.14200000441633165,
+      "total_ms": 0.4011999990325421
+    },
+    {
+      "case_id": 24,
+      "category": "compatible_four_sources",
+      "description": "Three distinct learning purposes for Linux",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 4,
+      "original_memories": [
+        {
+          "content": "I am learning Linux.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for networking.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for administration.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for security.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Linux for networking, administration, and security.",
+      "original_word_count": 22,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 59.0909,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.11199997970834374,
+      "generation_ms": 0.13710002531297505,
+      "validation_ms": 0.139000010676682,
+      "total_ms": 0.3899000003002584
+    },
+    {
+      "case_id": 25,
+      "category": "compatible_five_sources",
+      "description": "Four distinct learning purposes for Redis",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 5,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for sessions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for messaging.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for rate limiting.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Redis for caching, sessions, messaging, and rate limiting.",
+      "original_word_count": 29,
+      "optimized_word_count": 11,
+      "word_reduction_percentage": 62.069,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.17950002802535892,
+      "generation_ms": 0.205700023798272,
+      "validation_ms": 0.2052999916486442,
+      "total_ms": 0.5926999729126692
+    },
+    {
+      "case_id": 26,
+      "category": "compatible_five_sources",
+      "description": "Four distinct learning purposes for Python",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 5,
+      "original_memories": [
+        {
+          "content": "I am learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for scripting.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for testing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for data analysis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Python for automation, scripting, testing, and data analysis.",
+      "original_word_count": 29,
+      "optimized_word_count": 11,
+      "word_reduction_percentage": 62.069,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.17579999985173345,
+      "generation_ms": 0.20830001449212432,
+      "validation_ms": 0.2060999977402389,
+      "total_ms": 0.592199998209253
+    },
+    {
+      "case_id": 27,
+      "category": "compatible_five_sources",
+      "description": "Four distinct learning purposes for Java",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 5,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for concurrency.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for networking.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for testing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for backend development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Java for concurrency, networking, testing, and backend development.",
+      "original_word_count": 29,
+      "optimized_word_count": 11,
+      "word_reduction_percentage": 62.069,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.17059998936019838,
+      "generation_ms": 0.23269999655894935,
+      "validation_ms": 0.20680000307038426,
+      "total_ms": 0.6123999773990363
+    },
+    {
+      "case_id": 28,
+      "category": "compatible_five_sources",
+      "description": "Four distinct learning purposes for Docker",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 5,
+      "original_memories": [
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for testing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for isolation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for development.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Docker for deployment, testing, isolation, and development.",
+      "original_word_count": 28,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 64.2857,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.17610000213608146,
+      "generation_ms": 0.20420001237653196,
+      "validation_ms": 0.20260000019334257,
+      "total_ms": 0.5848000000696629
+    },
+    {
+      "case_id": 29,
+      "category": "compatible_five_sources",
+      "description": "Four distinct learning purposes for PostgreSQL",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 5,
+      "original_memories": [
+        {
+          "content": "I am learning PostgreSQL.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for indexing.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for transactions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for replication.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL for analytics.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning PostgreSQL for indexing, transactions, replication, and analytics.",
+      "original_word_count": 28,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 64.2857,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.1773000112734735,
+      "generation_ms": 0.21130000823177397,
+      "validation_ms": 0.20840001525357366,
+      "total_ms": 0.5992000224068761
+    },
+    {
+      "case_id": 30,
+      "category": "compatible_five_sources",
+      "description": "Four distinct learning purposes for Linux",
+      "expected": "ACCEPT",
+      "predicted": "ACCEPT",
+      "source_count": 5,
+      "original_memories": [
+        {
+          "content": "I am learning Linux.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for networking.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for administration.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for security.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Linux for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": null,
+      "reason": "VALIDATION_PASSED",
+      "consolidated_content": "I am learning Linux for networking, administration, security, and automation.",
+      "original_word_count": 28,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 64.2857,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 0.0,
+      "eligibility_ms": 0.1739000144880265,
+      "generation_ms": 0.377499993192032,
+      "validation_ms": 0.4474000015761703,
+      "total_ms": 1.0113000171259046
+    },
+    {
+      "case_id": 31,
+      "category": "different_topics",
+      "description": "Different learning topics must remain independent",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning PostgreSQL.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "DIFFERENT_TOPICS",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.13630001922138035,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.13920001219958067
+    },
+    {
+      "case_id": 32,
+      "category": "different_topics",
+      "description": "Different learning topics must remain independent",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "DIFFERENT_TOPICS",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.1002000062726438,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.10279999696649611
+    },
+    {
+      "case_id": 33,
+      "category": "different_topics",
+      "description": "Different learning topics must remain independent",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Kubernetes.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "DIFFERENT_TOPICS",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.10909998673014343,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.11059999815188348
+    },
+    {
+      "case_id": 34,
+      "category": "different_topics",
+      "description": "Different learning topics must remain independent",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning React.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Angular.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "DIFFERENT_TOPICS",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.10810000821948051,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.10909998673014343
+    },
+    {
+      "case_id": 35,
+      "category": "different_topics",
+      "description": "Different learning topics must remain independent",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Linux.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Windows.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "DIFFERENT_TOPICS",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.032100011594593525,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.032400013878941536
+    },
+    {
+      "case_id": 36,
+      "category": "redundant_information",
+      "description": "Duplicate sources violate consolidation eligibility",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "VERIFIED_DUPLICATE",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.014499993994832039,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.014899997040629387
+    },
+    {
+      "case_id": 37,
+      "category": "redundant_information",
+      "description": "Duplicate sources violate consolidation eligibility",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am currently learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "VERIFIED_DUPLICATE",
+      "consolidated_content": null,
+      "original_word_count": 9,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.01689998316578567,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.017099984688684344
+    },
+    {
+      "case_id": 38,
+      "category": "redundant_information",
+      "description": "Duplicate sources violate consolidation eligibility",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "VERIFIED_DUPLICATE",
+      "consolidated_content": null,
+      "original_word_count": 12,
+      "optimized_word_count": 12,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.017200014553964138,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.017400016076862812
+    },
+    {
+      "case_id": 39,
+      "category": "redundant_information",
+      "description": "Duplicate sources violate consolidation eligibility",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "VERIFIED_DUPLICATE",
+      "consolidated_content": null,
+      "original_word_count": 14,
+      "optimized_word_count": 14,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.013999990187585354,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.014299992471933365
+    },
+    {
+      "case_id": 40,
+      "category": "redundant_information",
+      "description": "Duplicate sources violate consolidation eligibility",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 3,
+      "original_memories": [
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for sessions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "VERIFIED_DUPLICATE",
+      "consolidated_content": null,
+      "original_word_count": 18,
+      "optimized_word_count": 18,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.016699981642886996,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.01689998316578567
+    },
+    {
+      "case_id": 41,
+      "category": "negation_contradiction",
+      "description": "Negation or restrictive meaning requires separate handling",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am not learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 9,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.021000014385208488,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.02139998832717538
+    },
+    {
+      "case_id": 42,
+      "category": "negation_contradiction",
+      "description": "Negation or restrictive meaning requires separate handling",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I stopped learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 8,
+      "optimized_word_count": 8,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.019700004486367106,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.01990000600926578
+    },
+    {
+      "case_id": 43,
+      "category": "negation_contradiction",
+      "description": "Negation or restrictive meaning requires separate handling",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am no longer learning Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.021299987565726042,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.021599989850074053
+    },
+    {
+      "case_id": 44,
+      "category": "negation_contradiction",
+      "description": "Negation or restrictive meaning requires separate handling",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Docker for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker but not for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 14,
+      "optimized_word_count": 14,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.04870002157986164,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.04909999552182853
+    },
+    {
+      "case_id": 45,
+      "category": "negation_contradiction",
+      "description": "Negation or restrictive meaning requires separate handling",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis only for sessions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 13,
+      "optimized_word_count": 13,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.029699993319809437,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.029999995604157448
+    },
+    {
+      "case_id": 46,
+      "category": "temporal_changes",
+      "description": "Avoid losing or expanding temporal qualifiers",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I was learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.019800005247816443,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.020100007532164454
+    },
+    {
+      "case_id": 47,
+      "category": "temporal_changes",
+      "description": "Avoid losing or expanding temporal qualifiers",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I previously studied Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Java for concurrency.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.01789999078027904,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.01819999306462705
+    },
+    {
+      "case_id": 48,
+      "category": "temporal_changes",
+      "description": "Avoid losing or expanding temporal qualifiers",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I completed Python.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Python for automation.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_STATEMENT",
+      "consolidated_content": null,
+      "original_word_count": 9,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.017000013031065464,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.017399986973032355
+    },
+    {
+      "case_id": 49,
+      "category": "temporal_changes",
+      "description": "Avoid losing or expanding temporal qualifiers",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am currently learning Docker.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Docker for deployment.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "VALIDATION",
+      "reason": "UNSUPPORTED_INFORMATION",
+      "consolidated_content": "I am currently learning Docker for deployment.",
+      "original_word_count": 11,
+      "optimized_word_count": 11,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 25.0,
+      "eligibility_ms": 0.027700007194653153,
+      "generation_ms": 0.05530001362785697,
+      "validation_ms": 0.056599994422867894,
+      "total_ms": 0.14150000060908496
+    },
+    {
+      "case_id": 50,
+      "category": "temporal_changes",
+      "description": "Avoid losing or expanding temporal qualifiers",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am currently learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for sessions.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "VALIDATION",
+      "reason": "UNSUPPORTED_INFORMATION",
+      "consolidated_content": "I am currently learning Redis for caching and sessions.",
+      "original_word_count": 13,
+      "optimized_word_count": 13,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": 100.0,
+      "unsupported_information_rate": 16.6667,
+      "eligibility_ms": 0.03269998705945909,
+      "generation_ms": 0.04840001929551363,
+      "validation_ms": 0.053499999921768904,
+      "total_ms": 0.13599998783320189
+    },
+    {
+      "case_id": 51,
+      "category": "unsupported_memory_types",
+      "description": "Outside the current SKILL consolidation policy",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I prefer Java.",
+          "memory_type": "PREFERENCE",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I prefer Java for backend development.",
+          "memory_type": "PREFERENCE",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_MEMORY_TYPE",
+      "consolidated_content": null,
+      "original_word_count": 9,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.0024999899324029684,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.0028999929782003164
+    },
+    {
+      "case_id": 52,
+      "category": "unsupported_memory_types",
+      "description": "Outside the current SKILL consolidation policy",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I want to become an engineer.",
+          "memory_type": "GOAL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I want to become a backend engineer.",
+          "memory_type": "GOAL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_MEMORY_TYPE",
+      "consolidated_content": null,
+      "original_word_count": 13,
+      "optimized_word_count": 13,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.0014999823179095984,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.0016999838408082724
+    },
+    {
+      "case_id": 53,
+      "category": "unsupported_memory_types",
+      "description": "Outside the current SKILL consolidation policy",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am interested in AI.",
+          "memory_type": "INTEREST",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am interested in AI agents.",
+          "memory_type": "INTEREST",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "UNSUPPORTED_MEMORY_TYPE",
+      "consolidated_content": null,
+      "original_word_count": 11,
+      "optimized_word_count": 11,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.001200009137392044,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.001300009898841381
+    },
+    {
+      "case_id": 54,
+      "category": "unsupported_memory_types",
+      "description": "Outside the current SKILL consolidation policy",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I prefer Redis for caching.",
+          "memory_type": "PREFERENCE",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "MIXED_MEMORY_TYPES",
+      "consolidated_content": null,
+      "original_word_count": 9,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.001200009137392044,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.001400010660290718
+    },
+    {
+      "case_id": 55,
+      "category": "unsupported_memory_types",
+      "description": "Outside the current SKILL consolidation policy",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Java.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I use Java at work.",
+          "memory_type": "FACT",
+          "user_id": 1,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "MIXED_MEMORY_TYPES",
+      "consolidated_content": null,
+      "original_word_count": 9,
+      "optimized_word_count": 9,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.0011999800335615873,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.0013999815564602613
+    },
+    {
+      "case_id": 56,
+      "category": "ownership_lifecycle",
+      "description": "Only active memories belonging to the user are eligible",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 2,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "CROSS_USER_MEMORY",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.000900006853044033,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.001100008375942707
+    },
+    {
+      "case_id": 57,
+      "category": "ownership_lifecycle",
+      "description": "Only active memories belonging to the user are eligible",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 2,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 2,
+          "status": "ACTIVE"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "CROSS_USER_MEMORY",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.000500003807246685,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.000700005330145359
+    },
+    {
+      "case_id": 58,
+      "category": "ownership_lifecycle",
+      "description": "Only active memories belonging to the user are eligible",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "SUPERSEDED"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "INACTIVE_MEMORY",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.001500011421740055,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.001800013706088066
+    },
+    {
+      "case_id": 59,
+      "category": "ownership_lifecycle",
+      "description": "Only active memories belonging to the user are eligible",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ARCHIVED"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "INACTIVE_MEMORY",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.022199994418770075,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.023800006601959467
+    },
+    {
+      "case_id": 60,
+      "category": "ownership_lifecycle",
+      "description": "Only active memories belonging to the user are eligible",
+      "expected": "REJECT",
+      "predicted": "REJECT",
+      "source_count": 2,
+      "original_memories": [
+        {
+          "content": "I am learning Redis.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "ACTIVE"
+        },
+        {
+          "content": "I am learning Redis for caching.",
+          "memory_type": "SKILL",
+          "user_id": 1,
+          "status": "CONFLICTED"
+        }
+      ],
+      "rejection_stage": "ELIGIBILITY",
+      "reason": "INACTIVE_MEMORY",
+      "consolidated_content": null,
+      "original_word_count": 10,
+      "optimized_word_count": 10,
+      "word_reduction_percentage": 0.0,
+      "preservation_rate": null,
+      "unsupported_information_rate": null,
+      "eligibility_ms": 0.0032999960239976645,
+      "generation_ms": 0.0,
+      "validation_ms": 0.0,
+      "total_ms": 0.0039000005926936865
+    }
+  ]
+}

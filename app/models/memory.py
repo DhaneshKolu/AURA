@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     CheckConstraint,
+    UniqueConstraint,
 )
 
 from sqlalchemy.orm import relationship
@@ -186,5 +187,10 @@ class Memory(Base):
             "superseded_by_id IS NULL "
             "OR superseded_by_id != id",
             name="ck_memories_no_self_supersession",
+        ),
+        UniqueConstraint(
+            "id",
+            "user_id",
+            name="uq_memories_id_user_id",
         ),
     )

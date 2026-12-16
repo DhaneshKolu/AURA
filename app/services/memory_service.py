@@ -29,7 +29,11 @@ from app.services.memory_state_transition import (
 from app.services.memory_duplicate_verification import (
     MemoryDuplicateVerificationService,
 )
+from app.models.user import User
 
+from app.services.memory_consolidation_invalidation_service import (
+    MemoryConsolidationInvalidationService,
+)
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -51,7 +55,39 @@ class MemoryService:
         )
 
         self.decision_service = MemoryDecisionService()
-    
+
+    def get_locked_memory(
+        self,
+        user_id: int,
+        memory_id: int,
+    ):
+
+        # Always lock the user first.
+
+        user = (
+            self.db.query(User)
+            .filter(User.id == user_id)
+            .with_for_update()
+            .first()
+        )
+
+        if user is None:
+
+            return None
+
+        # Then lock the source memory.
+
+        return (
+            self.db.query(Memory)
+            .filter(
+                Memory.id == memory_id,
+                Memory.user_id == user_id,
+            )
+            .populate_existing()
+            .with_for_update()
+            .first()
+        )
+
     def get_active_memories(
         self,
         user_id: int,
@@ -326,6 +362,15 @@ class MemoryService:
                         )
 
                     superseded_ids.append(existing.id)
+            if superseded_ids:
+
+                MemoryConsolidationInvalidationService(
+                    self.db
+                ).invalidate_by_sources(
+                    user_id=user_id,
+                    source_memory_ids=superseded_ids,
+                    reason="SOURCE_SUPERSEDED",
+                )
 
             # Validate SQL changes before vector insertion.
 
@@ -403,8 +448,8 @@ class MemoryService:
 
             raise
 
-    
-    
+
+
 
 
 
@@ -457,7 +502,7 @@ class MemoryService:
     # GET USER MEMORIES BY TYPE
     # =========================================================
 
-    
+
     def get_user_memories_by_type(
         self,
         user_id: int,
@@ -488,7 +533,6 @@ class MemoryService:
     # =========================================================
     # UPDATE MEMORY
     # =========================================================
-
     def update_memory(
         self,
         user_id: int,
@@ -497,73 +541,114 @@ class MemoryService:
         memory_type: str | None = None,
         importance_score: float | None = None,
     ):
-        """
-        Update a memory in PostgreSQL and Qdrant.
-        """
-
-        memory = self.get_memory(
-            user_id=user_id,
-            memory_id=memory_id,
-        )
-
-        if memory is None:
-            return None
-
-        content_changed = False
 
         if content is not None:
-            memory.content = content
-            content_changed = True
+
+            if (
+                not isinstance(content, str)
+                or not content.strip()
+            ):
+
+                raise ValueError("Invalid memory content")
+
+            content = content.strip()
 
         if memory_type is not None:
-            memory.memory_type = memory_type
 
-        if importance_score is not None:
-            memory.importance_score = importance_score
+            if (
+                not isinstance(memory_type, str)
+                or not memory_type.strip()
+            ):
 
-        memory.updated_at = datetime.now(
-            timezone.utc
-        )
+                raise ValueError("Invalid memory type")
 
-        self.db.commit()
-        self.db.refresh(memory)
+            memory_type = memory_type.strip().upper()
 
-        # Re-embed if content changed
-        if content_changed:
+        try:
 
-            embedding = (
-                self.embedding_service.generate_embedding(
-                    memory.content
-                )
-            )
-
-            self.qdrant_service.update_memory(
-                memory_id=memory.id,
+            memory = self.get_locked_memory(
                 user_id=user_id,
-                content=memory.content,
-                memory_type=memory.memory_type,
-                embedding=embedding,
+                memory_id=memory_id,
             )
 
-        else:
+            if memory is None:
 
-            # Metadata changed but content did not.
-            # Update Qdrant payload as well.
-            existing_embedding = (
-                self.embedding_service.generate_embedding(
-                    memory.content
+                self.db.rollback()
+
+                return None
+
+            content_changed = (
+                content is not None
+                and content != memory.content
+            )
+
+            type_changed = (
+                memory_type is not None
+                and memory_type != memory.memory_type
+            )
+
+            if content_changed:
+
+                memory.content = content
+
+            if type_changed:
+
+                memory.memory_type = memory_type
+
+            if importance_score is not None:
+
+                memory.importance_score = (
+                    importance_score
                 )
+
+            memory.updated_at = datetime.now(
+                timezone.utc
             )
 
-            self.qdrant_service.update_memory(
-                memory_id=memory.id,
-                user_id=user_id,
-                content=memory.content,
-                memory_type=memory.memory_type,
-                embedding=existing_embedding,
+            if content_changed or type_changed:
+
+                MemoryConsolidationInvalidationService(
+                    self.db
+                ).invalidate_by_source(
+                    user_id=user_id,
+                    source_memory_id=memory.id,
+                    reason="SOURCE_KNOWLEDGE_CHANGED",
+                )
+
+                embedding = (
+                    self.embedding_service
+                    .generate_embedding(memory.content)
+                )
+
+                self.db.flush()
+
+                self.qdrant_service.update_memory(
+                    memory_id=memory.id,
+                    user_id=user_id,
+                    content=memory.content,
+                    memory_type=memory.memory_type,
+                    embedding=embedding,
+                )
+
+            self.db.commit()
+
+            self.db.refresh(memory)
+
+            return memory
+
+        except Exception:
+
+            self.db.rollback()
+
+            logger.exception(
+                "[MEMORY UPDATE] Operation failed "
+                "| user_id=%s | memory_id=%s",
+
+                user_id,
+                memory_id,
             )
 
-        return memory
+            raise
 
     # =========================================================
     # DELETE MEMORY
@@ -574,34 +659,66 @@ class MemoryService:
         user_id: int,
         memory_id: int,
     ):
-        """
-        Delete memory from both Qdrant and PostgreSQL.
-        """
 
-        memory = self.get_memory(
-            user_id=user_id,
-            memory_id=memory_id,
-        )
+        try:
 
-        if memory is None:
-            return False
+            memory = self.get_locked_memory(
+                user_id=user_id,
+                memory_id=memory_id,
+            )
 
-        # Delete vector first
-        self.qdrant_service.delete_memory(
-            memory_id=memory.id
-        )
+            if memory is None:
 
-        # Delete database record
-        self.db.delete(memory)
-        self.db.commit()
+                self.db.rollback()
 
-        return True
+                return False
+
+            # Invalidate before deleting provenance.
+
+            MemoryConsolidationInvalidationService(
+                self.db
+            ).purge_by_source(
+                user_id=user_id,
+                source_memory_id=memory.id,
+            )
+
+            # Remove vector.
+
+            self.qdrant_service.delete_memory(
+                memory_id=memory.id
+            )
+
+            # Remove source record.
+            # PostgreSQL removes dependent provenance links.
+
+            self.db.delete(memory)
+
+            self.db.commit()
+
+            return True
+
+        except Exception:
+
+            self.db.rollback()
+
+            logger.exception(
+                "[MEMORY DELETE] Operation failed "
+                "| user_id=%s | memory_id=%s",
+
+                user_id,
+                memory_id,
+            )
+
+            raise
+
+
+
 
     # =========================================================
     # SEMANTIC MEMORY SEARCH
     # =========================================================
 
-    
+
     def search_memories(
         self,
         user_id: int,
@@ -780,7 +897,7 @@ class MemoryService:
             memory_type=memory_type,
             importance_score=importance_score,
         )
-    
+
     def get_active_memory_ids(
         self,
         user_id: int,

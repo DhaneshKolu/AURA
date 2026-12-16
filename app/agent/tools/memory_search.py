@@ -1,10 +1,20 @@
+
+import logging
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session
 
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.memory_service import MemoryService
 from app.services.memory_intent import MemoryIntentService
-from datetime import datetime, timezone
+
+from app.services.memory_consolidation_retrieval_service import (
+    MemoryConsolidationRetrievalService,
+)
+
+
+logger = logging.getLogger(__name__)
 
 
 class MemorySearchTool(AgentTool):
@@ -24,111 +34,100 @@ class MemorySearchTool(AgentTool):
         self,
         query: str,
     ) -> str | None:
-        """
-        Detect whether the user's query clearly refers
-        to a specific memory category.
-        """
 
         query_lower = query.lower()
+
         if MemoryIntentService.is_learning_query(query):
             return "SKILL"
 
-        # -------------------------------------------------
-        # GOAL
-        # -------------------------------------------------
-
-        if any(
-            phrase in query_lower
-            for phrase in [
+        categories = {
+            "GOAL": [
                 "career goal",
                 "career goals",
                 "my goal",
                 "my goals",
                 "what are my goals",
                 "what is my goal",
-            ]
-        ):
-            return "GOAL"
-
-        # -------------------------------------------------
-        # PREFERENCE
-        # -------------------------------------------------
-
-        if any(
-            phrase in query_lower
-            for phrase in [
+            ],
+            "PREFERENCE": [
                 "my preference",
                 "my preferences",
                 "what do i prefer",
                 "what are my preferences",
                 "what do i like",
-                "what do i prefer",
-            ]
-        ):
-            return "PREFERENCE"
-
-        # -------------------------------------------------
-        # INTEREST
-        # -------------------------------------------------
-
-        if any(
-            phrase in query_lower
-            for phrase in [
+            ],
+            "INTEREST": [
                 "my interests",
                 "what am i interested in",
                 "what are my interests",
                 "things i am interested in",
-            ]
-        ):
-            return "INTEREST"
-
-        # -------------------------------------------------
-        # PROJECT
-        # -------------------------------------------------
-
-        if any(
-            phrase in query_lower
-            for phrase in [
+            ],
+            "PROJECT": [
                 "my projects",
                 "what projects am i working on",
                 "what project am i working on",
                 "projects i am working on",
-            ]
-        ):
-            return "PROJECT"
-
-        # -------------------------------------------------
-        # SKILL
-        # -------------------------------------------------
-
-        if any(
-            phrase in query_lower
-            for phrase in [
+            ],
+            "SKILL": [
                 "my skills",
                 "what skills do i have",
                 "what are my skills",
                 "what can i do",
                 "technologies i know",
-            ]
-        ):
-            return "SKILL"
-
-        # -------------------------------------------------
-        # FACT
-        # -------------------------------------------------
-
-        if any(
-            phrase in query_lower
-            for phrase in [
+            ],
+            "FACT": [
                 "facts about me",
                 "what do you know about me",
                 "what do you remember about me",
                 "tell me about myself",
-            ]
-        ):
-            return "FACT"
+            ],
+        }
+
+        for memory_type, phrases in categories.items():
+
+            if any(
+                phrase in query_lower
+                for phrase in phrases
+            ):
+                return memory_type
 
         return None
+
+    def _optimize_memory_context(
+        self,
+        db: Session,
+        user_id: int,
+        data: list[dict],
+    ):
+
+        try:
+
+            service = (
+                MemoryConsolidationRetrievalService(db)
+            )
+
+            return service.optimize_context(
+                user_id=user_id,
+                retrieved=data,
+            )
+
+        except Exception:
+
+            db.rollback()
+
+            logger.exception(
+                "[MEMORY SEARCH] "
+                "Consolidation optimization failed "
+                "| user_id=%s",
+                user_id,
+            )
+
+            return data, {
+                "original_count": len(data),
+                "optimized_count": len(data),
+                "consolidations_used": 0,
+                "optimization_failed": True,
+            }
 
     async def execute(
         self,
@@ -141,17 +140,13 @@ class MemorySearchTool(AgentTool):
 
             memory_service = MemoryService(db)
 
-            # -------------------------------------------------
-            # Detect memory category
-            # -------------------------------------------------
-
             memory_type = self._detect_memory_type(
                 context.query
             )
 
-            # -------------------------------------------------
+            # =====================================
             # CATEGORY-BASED MEMORY SEARCH
-            # -------------------------------------------------
+            # =====================================
 
             if memory_type is not None:
 
@@ -166,24 +161,34 @@ class MemorySearchTool(AgentTool):
 
                 for memory in memories[:context.top_k]:
 
-                    data.append(
-                        {
-                            "id": memory.id,
-                            "content": memory.content,
-                            "memory_type": memory.memory_type,
-                            "importance_score": memory.importance_score,
-                            "access_count": memory.access_count,
-                            "score": None,
-                        }
+                    memory.access_count += 1
+
+                    memory.last_accessed_at = datetime.now(
+                        timezone.utc
                     )
 
-                    # Track access because the memory
-                    # was actually retrieved for the user.
-                    memory.access_count += 1
-                    memory.last_accessed_at = datetime.now(timezone.utc)
+                    data.append({
+                        "id": memory.id,
+                        "content": memory.content,
+                        "memory_type": memory.memory_type,
+                        "importance_score":
+                            memory.importance_score,
+                        "access_count":
+                            memory.access_count,
+                        "score": None,
+                    })
 
                 if data:
+
                     db.commit()
+
+                data, optimization = (
+                    self._optimize_memory_context(
+                        db=db,
+                        user_id=context.user_id,
+                        data=data,
+                    )
+                )
 
                 return ToolResult(
                     tool_name=self.name,
@@ -193,12 +198,13 @@ class MemorySearchTool(AgentTool):
                         "result_count": len(data),
                         "search_mode": "memory_type",
                         "memory_type": memory_type,
+                        "consolidation": optimization,
                     },
                 )
 
-            # -------------------------------------------------
+            # =====================================
             # SEMANTIC MEMORY SEARCH
-            # -------------------------------------------------
+            # =====================================
 
             results = memory_service.search_memories(
                 user_id=context.user_id,
@@ -213,16 +219,24 @@ class MemorySearchTool(AgentTool):
 
                 memory = result["memory"]
 
-                data.append(
-                    {
-                        "id": memory.id,
-                        "content": memory.content,
-                        "memory_type": memory.memory_type,
-                        "importance_score": memory.importance_score,
-                        "access_count": memory.access_count,
-                        "score": result["score"],
-                    }
+                data.append({
+                    "id": memory.id,
+                    "content": memory.content,
+                    "memory_type": memory.memory_type,
+                    "importance_score":
+                        memory.importance_score,
+                    "access_count":
+                        memory.access_count,
+                    "score": result["score"],
+                })
+
+            data, optimization = (
+                self._optimize_memory_context(
+                    db=db,
+                    user_id=context.user_id,
+                    data=data,
                 )
+            )
 
             return ToolResult(
                 tool_name=self.name,
@@ -231,10 +245,15 @@ class MemorySearchTool(AgentTool):
                 metadata={
                     "result_count": len(data),
                     "search_mode": "semantic",
+                    "consolidation": optimization,
                 },
             )
 
         except Exception as e:
+
+            logger.exception(
+                "[MEMORY SEARCH] Execution failed"
+            )
 
             return ToolResult(
                 tool_name=self.name,

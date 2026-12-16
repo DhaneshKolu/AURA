@@ -1,0 +1,254 @@
+{
+  "dataset_version": "consolidation_v1",
+  "dataset_size": 60,
+  "random_seed": 42,
+  "environment": {
+    "python_version": "3.13.3",
+    "operating_system": "Windows-11-10.0.26300-SP0",
+    "processor": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "machine": "AMD64"
+  },
+  "ablation_study": {
+    "eligibility_only": {
+      "metrics": {
+        "total_cases": 60,
+        "true_positives": 30,
+        "true_negatives": 28,
+        "false_positives": 2,
+        "false_negatives": 0,
+        "accuracy": 96.6667,
+        "precision": 93.75,
+        "recall": 100.0,
+        "f1_score": 96.7742,
+        "false_positive_rate": 6.6667,
+        "false_negative_rate": 0.0,
+        "acceptance_rate": 53.3333
+      },
+      "incorrect_predictions": [
+        {
+          "case_id": 49,
+          "expected": "REJECT",
+          "predicted": "ACCEPT",
+          "reason": "COMPATIBLE_LEARNING_MEMORIES"
+        },
+        {
+          "case_id": 50,
+          "expected": "REJECT",
+          "predicted": "ACCEPT",
+          "reason": "COMPATIBLE_LEARNING_MEMORIES"
+        }
+      ]
+    },
+    "without_validation": {
+      "metrics": {
+        "total_cases": 60,
+        "true_positives": 30,
+        "true_negatives": 28,
+        "false_positives": 2,
+        "false_negatives": 0,
+        "accuracy": 96.6667,
+        "precision": 93.75,
+        "recall": 100.0,
+        "f1_score": 96.7742,
+        "false_positive_rate": 6.6667,
+        "false_negative_rate": 0.0,
+        "acceptance_rate": 53.3333
+      },
+      "incorrect_predictions": [
+        {
+          "case_id": 49,
+          "expected": "REJECT",
+          "predicted": "ACCEPT",
+          "reason": "GENERATION_COMPLETED"
+        },
+        {
+          "case_id": 50,
+          "expected": "REJECT",
+          "predicted": "ACCEPT",
+          "reason": "GENERATION_COMPLETED"
+        }
+      ]
+    },
+    "complete_pipeline": {
+      "metrics": {
+        "total_cases": 60,
+        "true_positives": 30,
+        "true_negatives": 30,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "accuracy": 100.0,
+        "precision": 100.0,
+        "recall": 100.0,
+        "f1_score": 100.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "acceptance_rate": 50.0
+      },
+      "incorrect_predictions": []
+    }
+  },
+  "latency_benchmark": {
+    "unit": "milliseconds",
+    "warmup_iterations": 5,
+    "measured_iterations": 100,
+    "total_measured_cases": 6000,
+    "all_cases": {
+      "samples": 6000,
+      "mean": 0.223066,
+      "median": 0.12135,
+      "standard_deviation": 0.312908,
+      "minimum": 0.0007,
+      "maximum": 4.0321,
+      "p95": 0.745875,
+      "p99": 1.45634
+    },
+    "accepted_cases": {
+      "samples": 3000,
+      "mean": 0.41681,
+      "median": 0.28845,
+      "standard_deviation": 0.344159,
+      "minimum": 0.1052,
+      "maximum": 4.0321,
+      "p95": 1.04074,
+      "p99": 1.667803
+    },
+    "rejected_cases": {
+      "samples": 3000,
+      "mean": 0.029322,
+      "median": 0.0216,
+      "standard_deviation": 0.048085,
+      "minimum": 0.0007,
+      "maximum": 0.7488,
+      "p95": 0.134305,
+      "p99": 0.215402
+    },
+    "eligibility_stage": {
+      "samples": 6000,
+      "mean": 0.067534,
+      "median": 0.0315,
+      "standard_deviation": 0.093853,
+      "minimum": 0.0005,
+      "maximum": 2.2742,
+      "p95": 0.2107,
+      "p99": 0.425532
+    },
+    "generation_stage": {
+      "samples": 3200,
+      "mean": 0.144734,
+      "median": 0.0995,
+      "standard_deviation": 0.13028,
+      "minimum": 0.0391,
+      "maximum": 1.7384,
+      "p95": 0.3602,
+      "p99": 0.640134
+    },
+    "validation_stage": {
+      "samples": 3200,
+      "mean": 0.143969,
+      "median": 0.10045,
+      "standard_deviation": 0.124532,
+      "minimum": 0.0405,
+      "maximum": 2.0858,
+      "p95": 0.344,
+      "p99": 0.611911
+    },
+    "full_dataset_iteration": {
+      "samples": 100,
+      "mean": 13.743023,
+      "median": 12.37425,
+      "standard_deviation": 3.595043,
+      "minimum": 9.9097,
+      "maximum": 26.3412,
+      "p95": 21.04102,
+      "p99": 25.147458
+    },
+    "accepted_group_size_latency": {
+      "2": {
+        "samples": 1000,
+        "mean": 0.163672,
+        "median": 0.1343,
+        "standard_deviation": 0.098629,
+        "minimum": 0.1052,
+        "maximum": 1.4603,
+        "p95": 0.32246,
+        "p99": 0.616216
+      },
+      "3": {
+        "samples": 800,
+        "mean": 0.315209,
+        "median": 0.2698,
+        "standard_deviation": 0.14901,
+        "minimum": 0.214,
+        "maximum": 1.6681,
+        "p95": 0.619655,
+        "p99": 1.044685
+      },
+      "4": {
+        "samples": 600,
+        "mean": 0.545304,
+        "median": 0.45615,
+        "standard_deviation": 0.254653,
+        "minimum": 0.3686,
+        "maximum": 2.2414,
+        "p95": 1.0914,
+        "p99": 1.63909
+      },
+      "5": {
+        "samples": 600,
+        "mean": 0.845681,
+        "median": 0.7059,
+        "standard_deviation": 0.400985,
+        "minimum": 0.5581,
+        "maximum": 4.0321,
+        "p95": 1.65292,
+        "p99": 2.438769
+      }
+    }
+  },
+  "compression_benchmark": {
+    "2": {
+      "accepted_groups": 10,
+      "original_words": 106,
+      "optimized_words": 66,
+      "words_saved": 40,
+      "average_word_reduction": 37.8182,
+      "aggregate_word_reduction": 37.7358,
+      "original_context_records": 20,
+      "optimized_context_records": 10,
+      "context_record_reduction": 50.0
+    },
+    "3": {
+      "accepted_groups": 8,
+      "original_words": 131,
+      "optimized_words": 67,
+      "words_saved": 64,
+      "average_word_reduction": 48.8971,
+      "aggregate_word_reduction": 48.855,
+      "original_context_records": 24,
+      "optimized_context_records": 8,
+      "context_record_reduction": 66.6667
+    },
+    "4": {
+      "accepted_groups": 6,
+      "original_words": 133,
+      "optimized_words": 55,
+      "words_saved": 78,
+      "average_word_reduction": 58.6627,
+      "aggregate_word_reduction": 58.6466,
+      "original_context_records": 24,
+      "optimized_context_records": 6,
+      "context_record_reduction": 75.0
+    },
+    "5": {
+      "accepted_groups": 6,
+      "original_words": 171,
+      "optimized_words": 63,
+      "words_saved": 108,
+      "average_word_reduction": 63.1774,
+      "aggregate_word_reduction": 63.1579,
+      "original_context_records": 30,
+      "optimized_context_records": 6,
+      "context_record_reduction": 80.0
+    }
+  }
+}
