@@ -81,3 +81,9 @@ export async function searchMemories(
 
   return response.data;
 }
+
+export async function setArchived(memoryId, archived) {
+  const action = archived ? "archive" : "restore";
+  const response = await api.post(`/memories/${memoryId}/${action}`);
+  return response.data;
+}

@@ -287,7 +287,6 @@ function Chat() {
           question: trimmedQuestion,
           conversationId,
           documentId: Number(documentId),
-          topK: 5,
         });
 
       setConversationId(

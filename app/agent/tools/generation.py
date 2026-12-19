@@ -38,6 +38,7 @@ class GenerationTool(AgentTool):
             return ToolResult(
                 tool_name=self.name,
                 success=True,
+                metadata=llm_service.last_usage,
                 data={
                     "answer": answer,
                 },

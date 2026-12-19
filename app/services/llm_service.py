@@ -16,6 +16,7 @@ class LLMService:
     def __init__(self):
         self.base_url = settings.OLLAMA_URL
         self.model = settings.OLLAMA_MODEL
+        self.last_usage = {}
 
     def generate(
         self,
@@ -84,6 +85,11 @@ class LLMService:
         generated_tokens = data.get(
             "eval_count", 0
         ) or 0
+
+        self.last_usage = {
+            "prompt_tokens": data.get("prompt_eval_count"),
+            "generated_tokens": data.get("eval_count"),
+        }
 
         tokens_per_second = (
             generated_tokens * 1e9 / eval_duration

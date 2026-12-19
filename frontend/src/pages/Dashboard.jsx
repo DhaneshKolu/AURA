@@ -40,7 +40,6 @@ function Dashboard() {
         question: value,
         documentId: null,
         conversationId: null,
-        topK: 5,
       });
 
       setQuestion("");

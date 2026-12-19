@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -19,6 +20,10 @@ class Settings(BaseSettings):
     
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2:3b"
+
+    MEMORY_ADAPTIVE_RANKING: bool = True
+    MEMORY_CONTEXT_CHARS: int = Field(default=1800, ge=64, le=20000)
+    MEMORY_AUTO_CONSOLIDATE: bool = True
 
     model_config = SettingsConfigDict(
         env_file=".env",

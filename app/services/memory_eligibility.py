@@ -46,6 +46,8 @@ class MemoryEligibilityService:
         "what do you know about me",
         "what do you remember about me",
         "do you know me",
+        "where do i live",
+        "what is my name",
         "tell me about myself",
     })
 
@@ -71,6 +73,15 @@ class MemoryEligibilityService:
 
         # Skip explicit recall-only queries.
         if normalized in cls.RECALL_QUERIES:
+            return False
+
+        # Keep mixed questions with a new assertion eligible for extraction.
+        if (
+            normalized.startswith(("what ", "which ", "where ", "do you remember "))
+            and not re.search(r"[.!?;]", normalized)
+            and not re.search(r"\b(?:and|but|because|since|that|now) (?:i|my)\b|,|\bi (?:now|also|no longer)\b", normalized)
+            and (MemoryIntentService.category(normalized) or normalized.startswith("do you remember "))
+        ):
             return False
 
         # Skip known learning recall questions.

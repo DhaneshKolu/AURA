@@ -1,6 +1,5 @@
 from threading import Lock
 
-from sentence_transformers import SentenceTransformer
 
 from app.core.profiler import profile, logger
 
@@ -37,6 +36,7 @@ class EmbeddingService:
 
     @classmethod
     def _load_model(cls):
+        from sentence_transformers import SentenceTransformer
 
         try:
 

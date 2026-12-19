@@ -28,6 +28,25 @@ router = APIRouter(
 agent_service = AgentService()
 
 
+def format_answer(data: dict) -> str:
+    """Persist the same readable answer the chat and history views display."""
+    if "quiz" in data:
+        questions = []
+        for index, item in enumerate(data["quiz"], 1):
+            options = "\n".join(f"  {option}" for option in item["options"])
+            questions.append(
+                f"{index}. {item['question']}\n{options}\n"
+                f"Answer: {item['correct_answer']}\n{item['explanation']}"
+            )
+        return "\n\n".join(questions)
+    if "flashcards" in data:
+        return "\n\n".join(
+            f"{index}. {card['question']}\n{card['answer']}"
+            for index, card in enumerate(data["flashcards"], 1)
+        )
+    return data.get("answer") or data.get("summary", "")
+
+
 @router.post(
     "",
     response_model=ChatResponse,
@@ -134,21 +153,16 @@ async def chat(
             top_k=request.top_k,
         )
 
-    answer_data = agent_result["metadata"].get(
-        "answer",
-        agent_result["metadata"].get("summary", ""),
-    )
-
-    if isinstance(answer_data, dict):
-
-        answer = answer_data.get(
-            "answer",
-            answer_data.get("summary", ""),
-        )
-
+    final = agent_result["results"][-1]
+    if not final.success:
+        if final.tool_name in {"quiz", "flashcards", "summarize"} and not agent_result["metadata"].get("chunks"):
+            answer = "I couldn't find relevant document content for this request."
+        else:
+            raise HTTPException(status_code=502, detail=f"The {final.tool_name} tool failed.")
     else:
-
-        answer = str(answer_data)
+        answer = format_answer(final.data)
+        if not answer.strip():
+            raise HTTPException(status_code=502, detail="The agent returned an empty response.")
 
     # --------------------------------------------------
     # Extract sources
@@ -202,9 +216,9 @@ async def chat(
             with profile("chat.memory_task_dispatch"):
 
                 memory_task = process_memory.delay(
-                user_id=current_user.id,
-                user_message=request.question,
-            )
+                    user_id=current_user.id,
+                    user_message=request.question,
+                )
 
             logger.info(
                 "[MEMORY] Task queued | task_id=%s",

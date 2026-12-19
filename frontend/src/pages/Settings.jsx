@@ -471,8 +471,8 @@ function Settings() {
                           : "mt-1 max-w-md text-xs leading-5 text-slate-400"
                       }
                     >
-                      Number of relevant knowledge chunks used
-                      when AURA retrieves context.
+                      Maximum memories or document matches per search.
+                      AURA may use fewer to fit the available context.
                     </p>
                   </div>
 

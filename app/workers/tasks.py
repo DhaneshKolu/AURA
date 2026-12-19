@@ -1,4 +1,6 @@
 from app.workers.celery_app import celery_app
+from app.core.config import settings
+from app.services.memory_maintenance import consolidate_anchor
 from app.database.session import SessionLocal
 
 from app.models.document import Document, DocumentStatus
@@ -11,7 +13,7 @@ from app.services.document_processor import (
 )
 
 from app.services.embedding_service import EmbeddingService
-from app.services.qdrant_service import QdrantService   
+from app.services.qdrant_service import QdrantService
 from app.services.memory_extractor import MemoryExtractor
 from app.services.memory_service import MemoryService
 from app.core.profiler import profile, logger
@@ -27,11 +29,6 @@ def process_document(document_id: int) -> None:
 
     db = SessionLocal()
 
-    embedding_service = EmbeddingService()
-    qdrant_service = QdrantService()
-
-    qdrant_service.create_collection()
-
     try:
 
         document = db.get(
@@ -46,6 +43,10 @@ def process_document(document_id: int) -> None:
         document.error_message = None
 
         db.commit()
+
+        embedding_service = EmbeddingService()
+        qdrant_service = QdrantService()
+        qdrant_service.create_collection()
 
         # 1. Extract
         raw_text = extract_text(
@@ -179,10 +180,12 @@ def process_memory(
 
         with profile("worker.memory_storage"):
 
-            memory_service.create_from_extraction(
+            memory = memory_service.create_from_extraction(
                 user_id=user_id,
                 extracted_memory=extracted_memory,
             )
+
+        schedule_consolidation(memory)
 
         logger.info(
             "[MEMORY TASK] Storage completed | user_id=%s",
@@ -207,3 +210,22 @@ def process_memory(
     finally:
 
         db.close()
+
+
+@celery_app.task(name="app.workers.tasks.consolidate_memory", ignore_result=True)
+def consolidate_memory(user_id: int, memory_id: int):
+    if not settings.MEMORY_AUTO_CONSOLIDATE:
+        return "DISABLED"
+    with SessionLocal() as db:
+        return consolidate_anchor(db, user_id, memory_id)
+
+
+def schedule_consolidation(memory):
+    """Optional work after a successful commit must never retry the write."""
+    if not settings.MEMORY_AUTO_CONSOLIDATE or memory is None:
+        return
+    try:
+        if memory.status == "ACTIVE" and memory.memory_type == "SKILL":
+            consolidate_memory.apply_async(args=(memory.user_id, memory.id), retry=False)
+    except Exception:
+        logger.exception("[CONSOLIDATION] Failed to queue optional maintenance")

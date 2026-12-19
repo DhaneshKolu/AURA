@@ -1,9 +1,13 @@
-from datetime import datetime
+from datetime import datetime, timezone
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
+
+from app.services.adaptive_memory import archive_suggested
 
 
 class MemoryCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     content: str = Field(
         ...,
         min_length=1,
@@ -12,6 +16,7 @@ class MemoryCreate(BaseModel):
 
     memory_type: str = Field(
         default="FACT",
+        min_length=1,
         max_length=50,
     )
 
@@ -23,6 +28,8 @@ class MemoryCreate(BaseModel):
 
 
 class MemoryUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     content: str | None = Field(
         default=None,
         min_length=1,
@@ -31,6 +38,7 @@ class MemoryUpdate(BaseModel):
 
     memory_type: str | None = Field(
         default=None,
+        min_length=1,
         max_length=50,
     )
 
@@ -52,8 +60,17 @@ class MemoryResponse(BaseModel):
     updated_at: datetime
     last_accessed_at: datetime | None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+    status: str
+    confirmation_count: int
+    last_confirmed_at: datetime | None
+    superseded_by_id: int | None
+
+    @computed_field
+    @property
+    def suggested_for_archive(self) -> bool:
+        return archive_suggested(self, datetime.now(timezone.utc))
 
 
 class MemorySearchRequest(BaseModel):
@@ -77,3 +94,6 @@ class MemorySearchResponse(BaseModel):
     importance_score: float
     access_count: int
     score: float
+    priority: float | None
+    status: str
+    confirmation_count: int

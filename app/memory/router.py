@@ -19,6 +19,9 @@ from app.memory.schemas import (
 )
 
 from app.services.memory_service import MemoryService
+from app.services.memory_recall import MemoryRecall
+from app.services.memory_maintenance import InvalidTransition, change_archive
+from app.workers.tasks import schedule_consolidation
 
 
 router = APIRouter(
@@ -30,6 +33,7 @@ router = APIRouter(
 # =========================================================
 # CREATE MEMORY
 # =========================================================
+
 
 @router.post(
     "",
@@ -51,12 +55,14 @@ def create_memory(
         importance_score=data.importance_score,
     )
 
+    schedule_consolidation(memory)
     return memory
 
 
 # =========================================================
 # GET ALL MEMORIES
 # =========================================================
+
 
 @router.get(
     "",
@@ -69,14 +75,13 @@ def get_memories(
 
     service = MemoryService(db)
 
-    return service.get_user_memories(
-        user_id=current_user.id
-    )
+    return service.get_user_memories(user_id=current_user.id)
 
 
 # =========================================================
 # SEARCH MEMORIES
 # =========================================================
+
 
 @router.post(
     "/search",
@@ -88,35 +93,44 @@ def search_memories(
     current_user=Depends(get_current_user),
 ):
 
-    service = MemoryService(db)
+    rows, _ = MemoryRecall(db).recall(current_user.id, data.query, data.top_k)
+    return rows
 
-    results = service.search_memories(
-        user_id=current_user.id,
-        query=data.query,
-        top_k=data.top_k,
-        track_access=True,
-    )
 
-    return [
-        {
-            "id": item["memory"].id,
-            "content": item["memory"].content,
-            "memory_type": item["memory"].memory_type,
-            "importance_score": (
-                item["memory"].importance_score
-            ),
-            "access_count": (
-                item["memory"].access_count
-            ),
-            "score": item["score"],
-        }
-        for item in results
-    ]
+def _change_archive(db, user_id, memory_id, archive):
+    try:
+        memory = change_archive(db, user_id, memory_id, archive=archive)
+    except InvalidTransition as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if memory is None:
+        raise HTTPException(status_code=404, detail="Memory not found")
+    if not archive:
+        schedule_consolidation(memory)
+    return memory
+
+
+@router.post("/{memory_id}/archive", response_model=MemoryResponse)
+def archive_memory(
+    memory_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return _change_archive(db, current_user.id, memory_id, True)
+
+
+@router.post("/{memory_id}/restore", response_model=MemoryResponse)
+def restore_memory(
+    memory_id: int,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return _change_archive(db, current_user.id, memory_id, False)
 
 
 # =========================================================
 # GET ONE MEMORY
 # =========================================================
+
 
 @router.get(
     "/{memory_id}",
@@ -136,7 +150,6 @@ def get_memory(
     )
 
     if memory is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memory not found",
@@ -148,6 +161,7 @@ def get_memory(
 # =========================================================
 # UPDATE MEMORY
 # =========================================================
+
 
 @router.put(
     "/{memory_id}",
@@ -171,18 +185,19 @@ def update_memory(
     )
 
     if memory is None:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memory not found",
         )
 
+    schedule_consolidation(memory)
     return memory
 
 
 # =========================================================
 # DELETE MEMORY
 # =========================================================
+
 
 @router.delete(
     "/{memory_id}",
@@ -201,7 +216,6 @@ def delete_memory(
     )
 
     if not deleted:
-
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Memory not found",

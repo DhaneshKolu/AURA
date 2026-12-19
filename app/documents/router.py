@@ -32,8 +32,6 @@ router = APIRouter(
     prefix="/documents",
     tags=["Documents"],
 )
-retrieval_service = RetrievalService()
-qdrant_service = QdrantService()    
 
 STORAGE_DIR = Path("storage/documents")
 
@@ -129,7 +127,7 @@ def semantic_search(
     current_user: User = Depends(get_current_user),
 ):
 
-    results = retrieval_service.search(
+    results = RetrievalService().search(
         db=db,
         query=request.query,
         user_id=current_user.id,
@@ -229,7 +227,7 @@ def delete_document(
     # Remove vectors before deleting the database record. Document chunks are
     # removed through the relationship cascade when the document is deleted.
     try:
-        qdrant_service.delete_document_chunks(document.id)
+        QdrantService().delete_document_chunks(document.id)
         db.delete(document)
         db.commit()
     except Exception as exc:

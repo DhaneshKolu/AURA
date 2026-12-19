@@ -1,4 +1,6 @@
+import math
 from datetime import datetime, timezone
+from functools import cached_property
 
 from sqlalchemy.orm import Session
 
@@ -13,7 +15,6 @@ from app.services.memory_candidate_service import (
 
 from app.services.memory_decision_service import (
     MemoryDecisionService,
-    MemoryAction,
 )
 
 from app.memory.constants import MemoryStatus
@@ -44,17 +45,22 @@ class MemoryService:
 
         self.db = db
 
-        self.embedding_service = EmbeddingService()
-
-        self.qdrant_service = QdrantService()
-
-        self.qdrant_service.create_memory_collection()
-
         self.candidate_service = MemoryCandidateService(
             self
         )
 
         self.decision_service = MemoryDecisionService()
+
+    # SQL-only operations should work with the vector server offline.
+    @cached_property
+    def embedding_service(self):
+        return EmbeddingService()
+
+    @cached_property
+    def qdrant_service(self):
+        service = QdrantService()
+        service.create_memory_collection()
+        return service
 
     def get_locked_memory(
         self,
@@ -112,7 +118,7 @@ class MemoryService:
         )
 
         if lock:
-            query = query.with_for_update()
+            query = query.populate_existing().with_for_update()
 
         return query.all()
 
@@ -606,6 +612,11 @@ class MemoryService:
             )
 
             if content_changed or type_changed:
+                # Prior confirmations and frequency belonged to different content.
+                memory.last_confirmed_at = memory.updated_at
+                memory.confirmation_count = 1
+                memory.access_count = 0
+                memory.last_accessed_at = None
 
                 MemoryConsolidationInvalidationService(
                     self.db
@@ -719,6 +730,41 @@ class MemoryService:
     # =========================================================
 
 
+    def _vector_hits(self, user_id, query, top_k, active_only):
+
+        if not isinstance(query, str) or not query.strip() or top_k <= 0:
+            return []
+        ids = self.get_active_memory_ids(user_id=user_id) if active_only else None
+        if ids == []:
+            return []
+        return self.qdrant_service.search_memories(
+            query_vector=self.embedding_service.generate_embedding(query),
+            user_id=user_id, limit=top_k, allowed_memory_ids=ids,
+        )
+
+    def recall_candidates(self, user_id, query, limit, threshold):
+        """Batch hydration for the wider read-only pool used by adaptive ranking."""
+        hits = self._vector_hits(user_id, query, limit, True)
+        scores = {}
+        for hit in hits:
+            key, score = hit.get("memory_id"), hit.get("score")
+            if (type(key) is int and type(score) in (float, int)
+                    and math.isfinite(score) and score >= threshold):
+                scores[key] = max(score, scores.get(key, score))
+        if not scores:
+            return []
+        rows = (
+            self.db.query(Memory)
+            .filter(Memory.user_id == user_id, Memory.id.in_(scores),
+                    Memory.status == MemoryStatus.ACTIVE.value)
+            .populate_existing().all()
+        )
+        by_id = {row.id: row for row in rows}
+        return [
+            {"memory": by_id[key], "score": score}
+            for key, score in scores.items() if key in by_id
+        ]
+
     def search_memories(
         self,
         user_id: int,
@@ -729,52 +775,7 @@ class MemoryService:
         active_only: bool = True,
     ):
 
-        if not isinstance(query, str) or not query.strip():
-            return []
-
-        if top_k <= 0:
-            return []
-
-        # =============================================
-        # 1. RETRIEVE ALLOWED MEMORY IDS
-        # =============================================
-
-        allowed_memory_ids = None
-
-        if active_only:
-
-            allowed_memory_ids = (
-                self.get_active_memory_ids(
-                    user_id=user_id
-                )
-            )
-
-            if not allowed_memory_ids:
-                return []
-
-        # =============================================
-        # 2. GENERATE QUERY EMBEDDING
-        # =============================================
-
-        query_embedding = (
-            self.embedding_service.generate_embedding(
-                query
-            )
-        )
-
-        # =============================================
-        # 3. FILTERED QDRANT SEARCH
-        # =============================================
-
-        results = (
-            self.qdrant_service.search_memories(
-                query_vector=query_embedding,
-                user_id=user_id,
-                limit=top_k,
-                allowed_memory_ids=allowed_memory_ids,
-            )
-        )
-
+        results = self._vector_hits(user_id, query, top_k, active_only)
         memories = []
 
         # =============================================

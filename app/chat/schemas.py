@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 class ChatRequest(BaseModel):
     question: str = Field(
         min_length=1,
-        description="Question to ask about the user's uploaded documents.",
+        description="Ask about personal memories or uploaded documents.",
     )
 
     conversation_id: int | None = Field(
@@ -21,7 +21,7 @@ class ChatRequest(BaseModel):
         default=5,
         ge=1,
         le=20,
-        description="Maximum number of chunks to retrieve.",
+        description="Maximum semantic matches or original memories for this request.",
     )
 
 class ChatSource(BaseModel):

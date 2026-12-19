@@ -28,7 +28,15 @@ import {
   searchMemories,
   updateMemory,
   deleteMemory,
+  setArchived,
 } from "../api/memories";
+
+const memoryIcons = {
+  GOAL: Target,
+  PREFERENCE: Sparkles,
+  FACT: UserRound,
+  INSIGHT: Lightbulb,
+};
 
 function Memories() {
   const { isDark } = useTheme();
@@ -55,6 +63,24 @@ function Memories() {
   // Edit
   const [editingMemory, setEditingMemory] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [view, setView] = useState("ACTIVE");
+  const [changingId, setChangingId] = useState(null);
+
+  async function toggleArchive(memory) {
+    const archive = memory.status === "ACTIVE";
+    try {
+      setChangingId(memory.id);
+      setError("");
+      await setArchived(memory.id, archive);
+      setView(archive ? "ARCHIVED" : "ACTIVE");
+      await clearSearch();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Unable to change memory status.");
+    } finally {
+      setChangingId(null);
+    }
+  }
 
   // Delete
   const [deletingMemoryId, setDeletingMemoryId] = useState(null);
@@ -144,7 +170,7 @@ function Memories() {
       setCreating(true);
       setError("");
 
-      await createMemory({
+      const saved = await createMemory({
         content,
         memory_type: newMemory.memory_type,
         importance_score: Number(
@@ -152,6 +178,7 @@ function Memories() {
         ),
       });
 
+      setView(saved.status === "ACTIVE" ? "ACTIVE" : "HISTORY");
       setShowCreateModal(false);
 
       setNewMemory({
@@ -258,38 +285,24 @@ function Memories() {
   // HELPERS
   // =================================================
 
-  function getMemoryIcon(type) {
-    switch (type) {
-      case "GOAL":
-        return Target;
-
-      case "PREFERENCE":
-        return Sparkles;
-
-      case "FACT":
-        return UserRound;
-
-      case "INSIGHT":
-        return Lightbulb;
-
-      default:
-        return Brain;
-    }
-  }
-
   function getMemoryLabel(type) {
     return String(type || "")
       .toLowerCase()
       .replaceAll("_", " ");
   }
 
-  const totalMemories = memories.length;
+  const visible = isSearchMode ? memories : memories.filter((memory) => {
+    if (view === "HISTORY") return ["SUPERSEDED", "CONFLICTED"].includes(memory.status);
+    if (view === "REVIEW") return memory.suggested_for_archive;
+    return memory.status === view;
+  });
+  const totalMemories = visible.length;
 
-  const goals = memories.filter(
+  const goals = visible.filter(
     (memory) => memory.memory_type === "GOAL"
   ).length;
 
-  const trackedKnowledge = memories.filter(
+  const trackedKnowledge = visible.filter(
     (memory) => (memory.access_count || 0) > 0
   ).length;
 
@@ -418,7 +431,7 @@ function Memories() {
                     handleSearch();
                   }
                 }}
-                placeholder="Search your memories..."
+                placeholder="Search active memories..."
                 className={`h-12 w-full rounded-2xl border pl-11 pr-32 text-sm outline-none backdrop-blur-xl transition ${theme.input} focus:border-violet-500/40`}
               />
 
@@ -481,7 +494,7 @@ function Memories() {
                   className="text-violet-400"
                 />
 
-                Showing semantic results for:
+                Searching active memories for
 
                 <span className={isDark ? "text-white/55" : "text-slate-700"}>
                   "{searchQuery}"
@@ -504,13 +517,40 @@ function Memories() {
               STATS
           ================================================= */}
 
+          {!isSearchMode && (
+            <div className="mt-6">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Memory status">
+                {Object.entries({
+                  ACTIVE: "Active", REVIEW: "Review for archive",
+                  ARCHIVED: "Archived", HISTORY: "History",
+                }).map(([key, label]) => (
+                  <button key={key} type="button" aria-pressed={view === key}
+                    onClick={() => setView(key)}
+                    className={`rounded-full border px-4 py-2 text-sm transition ${view === key
+                      ? "border-violet-500 bg-violet-600 text-white"
+                      : isDark ? "border-white/15 text-slate-300" : "border-slate-300 text-slate-700"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className={`mt-3 text-sm ${theme.secondary}`}>
+                {{
+                  ACTIVE: "AURA uses active memories to personalize answers.",
+                  REVIEW: "Low-priority memories unused for 180 days. You decide what to archive.",
+                  ARCHIVED: "These memories stay out of answers until you restore them.",
+                  HISTORY: "Replaced and conflicting memories are excluded from answers.",
+                }[view]}
+              </p>
+            </div>
+          )}
+
           <div className="mt-8 grid gap-4 md:grid-cols-3">
 
             <StatCard
               isDark={isDark}
               icon={Brain}
               value={totalMemories}
-              label="Total memories"
+              label="Memories shown"
             />
 
             <StatCard
@@ -545,8 +585,11 @@ function Memories() {
                   "
                 />
               </div>
-            ) : memories.length === 0 ? (
+            ) : !isSearchMode && view !== "ACTIVE" && !visible.length ? (
+              <p className={`py-12 text-center ${theme.secondary}`}>No memories in this view.</p>
+            ) : visible.length === 0 ? (
               <EmptyState
+                isDark={isDark}
                 isSearchMode={isSearchMode}
                 onAdd={() =>
                   setShowCreateModal(true)
@@ -555,12 +598,13 @@ function Memories() {
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
 
-                {memories.map((memory) => (
+                {visible.map((memory) => (
                   <MemoryCard
                     isDark={isDark}
                     key={memory.id}
                     memory={memory}
-                    getMemoryIcon={getMemoryIcon}
+                    onArchive={() => toggleArchive(memory)}
+                    changing={changingId !== null}
                     getMemoryLabel={getMemoryLabel}
                     onEdit={() =>
                       setEditingMemory({
@@ -736,6 +780,9 @@ function Memories() {
                       Preference
                     </option>
 
+                    <option value="SKILL">Skill</option>
+                    <option value="PROJECT">Project</option>
+                    <option value="INTEREST">Interest</option>
                     <option value="INSIGHT">
                       Insight
                     </option>
@@ -1005,7 +1052,10 @@ function Memories() {
                     Preference
                   </option>
 
-                  <option value="INSIGHT">
+                  <option value="SKILL">Skill</option>
+                    <option value="PROJECT">Project</option>
+                    <option value="INTEREST">Interest</option>
+                    <option value="INSIGHT">
                     Insight
                   </option>
                 </select>
@@ -1235,15 +1285,14 @@ function EmptyState({
 function MemoryCard({
   isDark,
   memory,
-  getMemoryIcon,
   getMemoryLabel,
   onEdit,
   onDelete,
+  onArchive,
+  changing,
   deleting,
 }) {
-  const Icon = getMemoryIcon(
-    memory.memory_type
-  );
+  const Icon = Object.hasOwn(memoryIcons, memory.memory_type) ? memoryIcons[memory.memory_type] : Brain;
 
   const importance =
     Math.max(
@@ -1264,17 +1313,8 @@ function MemoryCard({
         opacity: 1,
         y: 0,
       }}
-      className="
-        group
-        rounded-2xl
-        border border-white/10
-        bg-white/[0.02]
-        p-5
-        transition-all
-        duration-300
-        hover:border-violet-500/20
-        hover:bg-white/[0.035]
-      "
+      className={`rounded-2xl border p-5 transition hover:border-violet-500/30 ${isDark
+        ? "border-white/10 bg-white/[0.02]" : "border-slate-200 bg-white/80"}`}
     >
 
       {/* Card Header */}
@@ -1301,13 +1341,7 @@ function MemoryCard({
 
           <div>
 
-            <p className="
-              text-[11px]
-              font-medium
-              uppercase
-              tracking-wider
-              text-violet-300
-            ">
+            <p className={`text-[11px] font-medium uppercase tracking-wider ${isDark ? "text-violet-300" : "text-violet-700"}`}>
               {getMemoryLabel(
                 memory.memory_type
               )}
@@ -1326,12 +1360,10 @@ function MemoryCard({
           flex
           items-center
           gap-1
-          opacity-0
           transition-opacity
-          duration-200
-          group-hover:opacity-100
         ">
 
+          {memory.status === "ACTIVE" && (
           <button
             type="button"
             onClick={onEdit}
@@ -1340,6 +1372,7 @@ function MemoryCard({
           >
             <Pencil size={15} />
           </button>
+          )}
 
           <button
             type="button"
@@ -1379,19 +1412,11 @@ function MemoryCard({
           justify-between
         ">
 
-          <span className="
-            text-[10px]
-            uppercase
-            tracking-wider
-            text-white/25
-          ">
+          <span className={`text-[10px] uppercase tracking-wider ${isDark ? "text-white/60" : "text-slate-600"}`}>
             Importance
           </span>
 
-          <span className="
-            text-[10px]
-            text-white/35
-          ">
+          <span className={`text-[10px] ${isDark ? "text-white/60" : "text-slate-600"}`}>
             {importance.toFixed(0)}%
           </span>
 
@@ -1413,6 +1438,17 @@ function MemoryCard({
           />
         </div>
 
+      </div>
+
+      <div className={`mt-4 flex flex-wrap items-center gap-3 text-xs ${isDark ? "text-slate-300" : "text-slate-600"}`}>
+        <span className="capitalize">{memory.status.toLowerCase()}</span>
+        <span>{memory.confirmation_count} confirmation{memory.confirmation_count === 1 ? "" : "s"}</span>
+        {["ACTIVE", "ARCHIVED"].includes(memory.status) && (
+          <button type="button" onClick={onArchive} disabled={changing || deleting}
+            className="ml-auto rounded-lg border border-violet-400/40 px-3 py-1.5 hover:bg-violet-400/10 disabled:opacity-50">
+            {memory.status === "ACTIVE" ? "Archive" : "Restore"}
+          </button>
+        )}
       </div>
 
       {/* Access Count */}

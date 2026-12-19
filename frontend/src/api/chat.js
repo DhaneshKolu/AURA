@@ -1,10 +1,15 @@
 import api from "./client";
 
+export function retrievalDepth() {
+  const value = Number(localStorage.getItem("aura_top_k"));
+  return Number.isInteger(value) && value >= 1 && value <= 10 ? value : 5;
+}
+
 export async function sendChatMessage({
   question,
   conversationId = null,
   documentId = null,
-  topK = 5,
+  topK = retrievalDepth(),
 }) {
   const response = await api.post("/chat", {
     question,

@@ -1,5 +1,7 @@
 # AURA — Memory Consolidation Framework
 
+For the subsequent ranking policy, archive controls and automatic worker scheduling, see [Adaptive memory](ADAPTIVE_MEMORY.md). The measurements below describe the original consolidation stage.
+
 ## 1. Introduction
 
 Memory consolidation is a component of AURA (Adaptive Unified Reasoning Architecture for Personalized AI Agents) designed to combine compatible persistent memories into compact representations while preserving their original information and provenance.
@@ -298,7 +300,7 @@ Context record reduction does not imply database storage reduction because origi
 
 The benchmark excludes candidate discovery, database persistence, retrieval-time validation and LLM response generation.
 
-Complete concurrent transaction safety, cross-store consistency, automatic consolidation scheduling and large-scale performance require further investigation.
+Concurrent transaction safety, cross-store consistency and large-scale performance require further investigation.
 
 ## 10. Reproducibility
 
@@ -325,19 +327,9 @@ Generated reports:
 
 The benchmark JSON includes the recorded execution environment and experimental configuration.
 
-## 11. Future Work
+## 11. Further evaluation
 
-Future extensions include:
-
-- Adaptive memory importance and prioritization.
-- Memory access-frequency and recency modelling.
-- Memory decay and retention policies.
-- Adaptive context allocation.
-- Automatic consolidation scheduling.
-- Support for additional memory categories.
-- Independently labelled natural-language evaluation.
-- Token-level context compression measurements.
-- End-to-end agent response quality and latency evaluation.
+Future experiments should cover more memory categories, independently labelled conversations, token-level compression and repeated live response quality measurements.
 
 ## 12. Conclusion
 

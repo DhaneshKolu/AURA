@@ -153,19 +153,12 @@ class AgentPlanner:
         # Memory-related queries
         # --------------------------------
 
-                # --------------------------------
-        # Memory-related queries
-        # --------------------------------
-
-        if (
-            MemoryIntentService.is_learning_query(query)
+        if not general_document_request and (
+            MemoryIntentService.category(query) is not None
             or "remember" in query_lower
-            or "my goal" in query_lower
-            or "career goal" in query_lower
-            or "my preference" in query_lower
             or "about me" in query_lower
-            or "do you know me" in query_lower
-            or "what do you know about me" in query_lower
+            or "where do i live" in query_lower
+            or "what is my name" in query_lower
         ):
 
             return AgentPlan(

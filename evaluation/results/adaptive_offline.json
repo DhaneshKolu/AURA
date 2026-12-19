@@ -1,0 +1,622 @@
+{
+  "mode": "offline",
+  "dataset": "synthetic-v1",
+  "embedding": "lexical hash fixture",
+  "model": null,
+  "context_limit": 1800,
+  "storage": "SQLite and Qdrant local, in memory",
+  "baseline": {
+    "summary": {
+      "mean_recall_at_k": 0.64286,
+      "mean_ndcg_at_k": 0.64286,
+      "mean_empty_correct": 1,
+      "mean_context_chars": 55.86667,
+      "mean_prompt_tokens": null,
+      "mean_answer_keyword_hit": null,
+      "median_retrieval_ms": 4.7195,
+      "median_agent_ms": 4.8284
+    },
+    "cases": [
+      {
+        "question": "What do I prefer for backend development?",
+        "k": 1,
+        "expected_ids": [
+          1
+        ],
+        "source_ids": [
+          3
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 0.0,
+        "ndcg_at_k": 0.0,
+        "context_chars": 49,
+        "retrieval_ms": 5.265,
+        "agent_ms": 5.7108,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What is my preferred language for frontend development?",
+        "k": 1,
+        "expected_ids": [
+          2
+        ],
+        "source_ids": [
+          3
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 0.0,
+        "ndcg_at_k": 0.0,
+        "context_chars": 49,
+        "retrieval_ms": 3.758,
+        "agent_ms": 3.8541,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What do I prefer for data science?",
+        "k": 1,
+        "expected_ids": [
+          3
+        ],
+        "source_ids": [
+          3
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 49,
+        "retrieval_ms": 4.419,
+        "agent_ms": 4.5184,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What do I prefer for relational databases?",
+        "k": 1,
+        "expected_ids": [
+          4
+        ],
+        "source_ids": [
+          3
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 0.0,
+        "ndcg_at_k": 0.0,
+        "context_chars": 49,
+        "retrieval_ms": 4.5735,
+        "agent_ms": 4.6763,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What are my preferences?",
+        "k": 4,
+        "expected_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "source_ids": [
+          3,
+          2,
+          4,
+          1
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 184,
+        "retrieval_ms": 5.5827,
+        "agent_ms": 5.7162,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What am I learning for caching?",
+        "k": 1,
+        "expected_ids": [
+          6
+        ],
+        "source_ids": [
+          7
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 0.0,
+        "ndcg_at_k": 0.0,
+        "context_chars": 41,
+        "retrieval_ms": 3.4447,
+        "agent_ms": 3.5538,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What skills do I have?",
+        "k": 3,
+        "expected_ids": [
+          5,
+          6,
+          7
+        ],
+        "source_ids": [
+          7,
+          5,
+          6
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 76,
+        "retrieval_ms": 14.7158,
+        "agent_ms": 16.1859,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What is my career goal?",
+        "k": 1,
+        "expected_ids": [
+          8
+        ],
+        "source_ids": [
+          9
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 0.0,
+        "ndcg_at_k": 0.0,
+        "context_chars": 45,
+        "retrieval_ms": 3.6406,
+        "agent_ms": 3.7173,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What are my goals?",
+        "k": 2,
+        "expected_ids": [
+          8,
+          9
+        ],
+        "source_ids": [
+          9,
+          8
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 94,
+        "retrieval_ms": 5.1041,
+        "agent_ms": 5.1896,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What projects am I working on?",
+        "k": 1,
+        "expected_ids": [
+          11
+        ],
+        "source_ids": [
+          11
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 55,
+        "retrieval_ms": 3.8448,
+        "agent_ms": 3.968,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What are my interests?",
+        "k": 1,
+        "expected_ids": [
+          12
+        ],
+        "source_ids": [
+          12
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 34,
+        "retrieval_ms": 4.7195,
+        "agent_ms": 4.8284,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "Do you remember where I live?",
+        "k": 1,
+        "expected_ids": [
+          10
+        ],
+        "source_ids": [
+          10
+        ],
+        "mode": "semantic",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 33,
+        "retrieval_ms": 6.2851,
+        "agent_ms": 6.4328,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What is my name?",
+        "k": 1,
+        "expected_ids": [
+          13
+        ],
+        "source_ids": [
+          13
+        ],
+        "mode": "semantic",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 32,
+        "retrieval_ms": 6.6066,
+        "agent_ms": 6.7486,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "Do you remember Redis caching?",
+        "k": 2,
+        "expected_ids": [
+          6
+        ],
+        "source_ids": [
+          6,
+          5
+        ],
+        "mode": "semantic",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 48,
+        "retrieval_ms": 16.3395,
+        "agent_ms": 16.6873,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "Do you remember my favorite planet?",
+        "k": 2,
+        "expected_ids": [],
+        "source_ids": [],
+        "mode": "semantic",
+        "empty_correct": true,
+        "context_chars": 0,
+        "retrieval_ms": 1.7119,
+        "agent_ms": 2.0542,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      }
+    ]
+  },
+  "adaptive": {
+    "summary": {
+      "mean_recall_at_k": 1.0,
+      "mean_ndcg_at_k": 1.0,
+      "mean_empty_correct": 1,
+      "mean_context_chars": 59.26667,
+      "mean_prompt_tokens": null,
+      "mean_answer_keyword_hit": null,
+      "median_retrieval_ms": 5.3435,
+      "median_agent_ms": 5.4607
+    },
+    "cases": [
+      {
+        "question": "What do I prefer for backend development?",
+        "k": 1,
+        "expected_ids": [
+          1
+        ],
+        "source_ids": [
+          1
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 52,
+        "retrieval_ms": 3.6936,
+        "agent_ms": 3.8061,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What is my preferred language for frontend development?",
+        "k": 1,
+        "expected_ids": [
+          2
+        ],
+        "source_ids": [
+          2
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 61,
+        "retrieval_ms": 4.8694,
+        "agent_ms": 5.0019,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What do I prefer for data science?",
+        "k": 1,
+        "expected_ids": [
+          3
+        ],
+        "source_ids": [
+          3
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 49,
+        "retrieval_ms": 4.3586,
+        "agent_ms": 4.4615,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What do I prefer for relational databases?",
+        "k": 1,
+        "expected_ids": [
+          4
+        ],
+        "source_ids": [
+          4
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 61,
+        "retrieval_ms": 5.359,
+        "agent_ms": 5.4607,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What are my preferences?",
+        "k": 4,
+        "expected_ids": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "source_ids": [
+          1,
+          3,
+          4,
+          2
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 184,
+        "retrieval_ms": 5.6324,
+        "agent_ms": 5.9011,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What am I learning for caching?",
+        "k": 1,
+        "expected_ids": [
+          6
+        ],
+        "source_ids": [
+          6
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 48,
+        "retrieval_ms": 65.9392,
+        "agent_ms": 66.0115,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What skills do I have?",
+        "k": 3,
+        "expected_ids": [
+          5,
+          6,
+          7
+        ],
+        "source_ids": [
+          6,
+          5,
+          7
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 76,
+        "retrieval_ms": 12.8773,
+        "agent_ms": 13.0952,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What is my career goal?",
+        "k": 1,
+        "expected_ids": [
+          8
+        ],
+        "source_ids": [
+          8
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 62,
+        "retrieval_ms": 3.8441,
+        "agent_ms": 3.924,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What are my goals?",
+        "k": 2,
+        "expected_ids": [
+          8,
+          9
+        ],
+        "source_ids": [
+          8,
+          9
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 94,
+        "retrieval_ms": 5.3435,
+        "agent_ms": 5.5036,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What projects am I working on?",
+        "k": 1,
+        "expected_ids": [
+          11
+        ],
+        "source_ids": [
+          11
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 55,
+        "retrieval_ms": 4.2308,
+        "agent_ms": 4.3576,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What are my interests?",
+        "k": 1,
+        "expected_ids": [
+          12
+        ],
+        "source_ids": [
+          12
+        ],
+        "mode": "memory_type",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 34,
+        "retrieval_ms": 4.0058,
+        "agent_ms": 4.146,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "Do you remember where I live?",
+        "k": 1,
+        "expected_ids": [
+          10
+        ],
+        "source_ids": [
+          10
+        ],
+        "mode": "semantic",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 33,
+        "retrieval_ms": 7.1415,
+        "agent_ms": 7.6439,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "What is my name?",
+        "k": 1,
+        "expected_ids": [
+          13
+        ],
+        "source_ids": [
+          13
+        ],
+        "mode": "semantic",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 32,
+        "retrieval_ms": 5.9788,
+        "agent_ms": 6.2908,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "Do you remember Redis caching?",
+        "k": 2,
+        "expected_ids": [
+          6
+        ],
+        "source_ids": [
+          6,
+          5
+        ],
+        "mode": "semantic",
+        "recall_at_k": 1.0,
+        "ndcg_at_k": 1.0,
+        "context_chars": 48,
+        "retrieval_ms": 9.2899,
+        "agent_ms": 9.4433,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      },
+      {
+        "question": "Do you remember my favorite planet?",
+        "k": 2,
+        "expected_ids": [],
+        "source_ids": [],
+        "mode": "semantic",
+        "empty_correct": true,
+        "context_chars": 0,
+        "retrieval_ms": 1.8082,
+        "agent_ms": 1.9526,
+        "prompt_tokens": null,
+        "answer": null,
+        "answer_keyword_hit": null
+      }
+    ]
+  }
+}

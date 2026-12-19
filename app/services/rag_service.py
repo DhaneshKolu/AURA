@@ -2,7 +2,8 @@ from sqlalchemy.orm import Session
 
 from app.services.context_service import ContextService
 from app.services.llm_service import LLMService
-from app.services.memory_service import MemoryService
+from app.services.memory_recall import MemoryRecall
+from app.services.memory_intent import MemoryIntentService
 from app.services.prompt_builder import PromptService
 from app.services.retrieval_service import RetrievalService
 
@@ -50,13 +51,9 @@ class RAGService:
         # 2. RETRIEVE USER MEMORIES
         # =====================================================
 
-        memory_service = MemoryService(db)
-
-        memories = memory_service.search_memories(
-            user_id=user_id,
-            query=question,
-            top_k=top_k,
-            track_access=True,
+        memories, _ = MemoryRecall(db).recall(
+            user_id, question, top_k,
+            category=MemoryIntentService.category(question), agent=True,
         )
 
         # =====================================================

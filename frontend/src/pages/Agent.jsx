@@ -105,7 +105,6 @@ function Agent() {
         question: trimmedQuestion,
         documentId: null,
         conversationId,
-        topK: 5,
       });
 
       setConversationId(response.conversation_id);
@@ -335,7 +334,7 @@ function Agent() {
                               )}
                             </div>
 
-                            <div className={`rounded-2xl px-4 py-3.5 text-sm leading-7 ${
+                            <div className={`rounded-2xl whitespace-pre-wrap px-4 py-3.5 text-sm leading-7 ${
                               isUser
                                 ? `rounded-br-md ${isDark ? "bg-violet-500/[0.12] text-white/85" : "bg-violet-100 text-slate-800"}`
                                 : `rounded-bl-md border ${isDark ? "border-white/[0.07] bg-white/[0.018] text-white/65" : "border-slate-200 bg-white text-slate-700 shadow-sm"}`
