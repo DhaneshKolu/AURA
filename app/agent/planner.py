@@ -1,3 +1,4 @@
+from app.services.quiz_practice import quick_request
 from app.agent.schemas import AgentPlan, PlanStep
 from app.services.memory_intent import MemoryIntentService
 
@@ -43,7 +44,7 @@ class AgentPlanner:
             ]
         ):
 
-            if general_document_request:
+            if general_document_request or quick_request(query):
 
                 return AgentPlan(
                     steps=[

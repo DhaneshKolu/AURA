@@ -10,6 +10,14 @@ The homepage includes three illustrative examples. After sign-in the dashboard u
 - Expand Adaptive recall to inspect the base policy. Settings sets a maximum retrieval depth. A specific request can have a different budget.
 - In Agent, new answers show tool timings and selected memory counts when available. Execution details are transient. History keeps the answer text. The timer shows elapsed wait time. Generation still returns one final answer.
 
+## Quiz practice
+
+Ask “Quiz me” in document chat to scope practice to that file. The dashboard and Agent use the first 50 indexed chunks across the account unless a document is selected. Generic practice reads SQL directly. It looks for five complete sentences with distinct missing terms and builds four options from the text of the retrieved passages. It skips memory extraction. This format exercises recall of the original wording.
+
+For generated questions, ask “Create a quiz from my documents” or specify a topic. These requests and generic requests with insufficient usable sentences use Ollama. The model sees at most three excerpts of 800 characters each. Broad requests sample the beginning, middle and end of the retrieved material. Coverage is partial. The configured Ollama server must support structured JSON output. The time to generate questions still depends on the machine and model.
+
+New quiz responses support answer selection, explanations, progress, scoring and retry. History keeps a readable copy with solutions. Individual attempts and scores are local to the open view.
+
 ## How limits change
 
 The authenticated workspace endpoint is GET /api/v1/memories/workspace. The rolling profile is derived from existing PostgreSQL rows. There is no migration or second store of user content. The activity score uses five inputs over the last 30 days. Each input is capped at its scale and divided by that scale before weighting.

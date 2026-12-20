@@ -569,38 +569,7 @@ html[data-motion="off"] * {
   width: fit-content;
   font-weight: 700;
 }
-.demo {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 28px;
-  border-radius: 24px;
-  border: 1px solid var(--line);
-  background: var(--panel);
-  padding: 32px;
-}
-.demo strong {
-  font-size: 18px;
-}
-.demo .suggest {
-  margin-top: 20px;
-}
-.demo button[aria-pressed="true"] {
-  background: var(--tint);
-  border-color: var(--accent);
-}
-.demo article p {
-  color: var(--soft);
-  margin: 8px 0;
-}
-.demo article :is(small, summary) {
-  color: var(--accent);
-  cursor: pointer;
-}
 @media (max-width: 860px) {
-  .demo {
-    grid-template-columns: 1fr;
-    padding: 20px;
-  }
   .intro .orbitArt {
     top: 50%;
   }
@@ -627,11 +596,6 @@ html[data-motion="off"] * {
   }
 }
 
-.demo .suggest button {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
 @media (max-width: 420px) {
   .bar {
     gap: 11px;
@@ -646,3 +610,170 @@ html[data-motion="off"] * {
     font-size: 31px;
   }
 }
+.reading {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  height: 3px;
+  background: linear-gradient(90deg, #65def5, #b790ff, #ff9acf);
+  transform-origin: left;
+}
+.chapters,
+.chapters a,
+.chapter small,
+.progressText {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.chapters {
+  gap: 3vw;
+  flex-wrap: wrap;
+  border-block: 1px solid var(--line);
+  padding: 22px 0;
+  color: var(--soft);
+}
+.chapters a:first-child {
+  margin-right: auto;
+  color: var(--ink);
+}
+.chapters a:hover,
+.chapter small,
+.chapter summary,
+.chapter article > button {
+  color: var(--accent);
+}
+.chapter {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7%;
+  align-items: center;
+  padding: 9vh 3%;
+  min-height: 65vh;
+  scroll-margin-top: 6vh;
+}
+.chapter h2 {
+  font-size: clamp(34px, 4vw, 62px);
+  letter-spacing: -0.05em;
+  line-height: 1.12;
+  font-weight: 650;
+  margin: 20px 0;
+}
+.chapter p {
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.7;
+  margin: 16px 0;
+}
+.chapter article,
+.quizBoard {
+  padding: clamp(20px, 3vw, 42px);
+  border-radius: 24px;
+  background: linear-gradient(135deg, var(--tint), var(--panel));
+  border: 1px solid var(--line);
+  box-shadow: 0 22px 90px #724ae418;
+}
+.chapter article strong {
+  font-size: 20px;
+}
+.chapter summary {
+  cursor: pointer;
+}
+.chapter blockquote {
+  margin-top: 16px;
+  border-left: 2px solid var(--accent);
+  padding: 12px;
+}
+.chapter:nth-of-type(even) article {
+  grid-area: 1/1;
+}
+.intro footer .start {
+  margin: 0 auto;
+}
+.quizBoard {
+  margin-top: 20px;
+}
+.quizBoard > button {
+  margin-left: auto;
+  font-size: 12px;
+}
+.practice {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  max-width: 640px;
+  margin: 8px auto;
+}
+.practice h3 {
+  font-weight: 650;
+  font-size: 17px;
+  line-height: 1.55;
+  margin: 16px 0;
+}
+.progressText {
+  justify-content: space-between;
+  color: var(--accent);
+  font-size: 12px;
+}
+.practice progress {
+  width: 100%;
+  height: 5px;
+  accent-color: #8862ff;
+}
+.practice button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin: 8px 0;
+  width: 100%;
+  text-align: left;
+  background: var(--panel);
+  color: var(--ink);
+}
+.practice button span {
+  font-size: 12px;
+  color: var(--accent);
+}
+.practice button:enabled:hover {
+  border-color: var(--accent);
+}
+.practice button[data-result="right"] {
+  background: #26be9325;
+  border-color: #32b099;
+}
+.practice button[data-result="wrong"] {
+  background: #eb476122;
+  border-color: #df536a;
+}
+.practice .advance {
+  background: #6542cc;
+  color: white;
+  width: fit-content;
+}
+@media (max-width: 740px) {
+  .chapter {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 54px 0;
+    min-height: auto;
+  }
+  .chapter:nth-of-type(even) article {
+    grid-area: auto;
+  }
+  .chapters a:first-child {
+    width: 100%;
+  }
+  .chapters {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]):has(.intro) {
+    scroll-behavior: smooth;
+  }
+}
+
+.quizBoard { scroll-margin-top: 80px; }

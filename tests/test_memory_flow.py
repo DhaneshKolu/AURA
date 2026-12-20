@@ -439,3 +439,74 @@ class MemoryFlow(unittest.TestCase):
             self.dispatch.reset_mock()
             tasks.review_skills.run()
             self.dispatch.assert_not_called()
+
+    def test_quiz_me_from_one_document_without_model(self):
+        from app.models import Document, DocumentChunk
+        from app.models.document import DocumentStatus
+
+        text = (
+            "TCP delivers ordered data over connections. "
+            "UDP sends datagrams without delivery guarantees. "
+            "DNS resolves domain names into addresses. "
+            "ARP maps network addresses to hardware addresses. "
+            "DHCP distributes network configuration to hosts."
+        )
+        with self.sessions() as db:
+            doc = Document(
+                user_id=1,
+                filename="network.txt",
+                stored_filename="network.txt",
+                file_path="network.txt",
+                file_type=".txt",
+                file_size=len(text),
+                status=DocumentStatus.COMPLETED,
+            )
+            db.add(doc)
+            db.flush()
+            db.add(DocumentChunk(document_id=doc.id, chunk_index=0, content=text))
+            db.commit()
+        with (
+            patch(
+                "app.services.retrieval_service.EmbeddingService",
+                side_effect=AssertionError,
+            ),
+            patch(
+                "app.services.retrieval_service.QdrantService",
+                side_effect=AssertionError,
+            ),
+        ):
+            response = self.client.post("chat", json={"question": "quiz me"})
+            self.assertEqual(response.status_code, 200, response.text)
+            data = response.json()
+            self.assertEqual(len(data["quiz"]), 5)
+            for item in data["quiz"]:
+                self.assertEqual(len(set(item["options"])), 4)
+                self.assertIn(item["correct_answer"], item["options"])
+                self.assertIn(item["explanation"], text)
+            self.login(2)
+            self.assertIsNone(
+                self.client.post("chat", json={"question": "quiz me"}).json()["quiz"]
+            )
+        self.generate.assert_not_called()
+        self.delay.assert_not_called()
+
+    @patch("app.agent.tools.document_search.RetrievalService")
+    def test_model_quiz_bounds(self, retrieval):
+        retrieval.return_value.get_all_user_chunks.return_value = [
+            dict(
+                document_id=1,
+                chunk_id=i,
+                chunk_index=i,
+                score=None,
+                filename="long.txt",
+                content="x" * 1000,
+            )
+            for i in range(50)
+        ]
+        self.generate.return_value = "[]"
+        response = self.client.post(
+            "chat", json={"question": "Create a quiz from my documents"}
+        )
+        self.assertEqual(response.status_code, 502)
+        self.assertLess(len(self.generate.call_args.args[0]), 3000)
+        self.assertEqual(self.generate.call_args.kwargs["schema"]["maxItems"], 5)

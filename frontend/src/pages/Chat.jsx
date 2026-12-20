@@ -1,3 +1,4 @@
+import Practice from "../components/ui/Practice";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -298,6 +299,7 @@ function Chat() {
         role: "assistant",
         content:
           response.answer,
+        quiz: response.quiz,
         sources:
           response.sources || [],
       };
@@ -1861,7 +1863,7 @@ function Message({
         `}
       >
 
-        <p
+        {message.quiz?.length ? <Practice questions={message.quiz}/> : <p
           className={`
             whitespace-pre-wrap
             text-sm leading-7
@@ -1875,7 +1877,7 @@ function Message({
           `}
         >
           {message.content}
-        </p>
+        </p>}
 
 
         {!isUser &&

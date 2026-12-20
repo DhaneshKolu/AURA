@@ -22,6 +22,7 @@ class LLMService:
         self,
         prompt: str,
         json_mode: bool = False,
+        *, schema: dict | None = None,
     ) -> str:
 
         payload = {
@@ -31,7 +32,10 @@ class LLMService:
             "keep_alive": "30m",
         }
 
-        if json_mode:
+        if schema is not None:
+            payload["format"]=schema
+            payload["options"]={"temperature":0,"num_predict":768}
+        elif json_mode:
             payload["format"] = "json"
             payload["options"] = {
                 "temperature": 0,

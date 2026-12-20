@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
+import { motion, useScroll, useReducedMotion } from "framer-motion";
 import {
   Orbit,
   ArrowRight,
@@ -7,39 +8,53 @@ import {
   Brain,
   Files,
   BookOpen,
+  ArrowDown,
 } from "lucide-react";
 import OrbitArt from "../components/ui/OrbitArt";
+import Practice from "../components/ui/Practice";
 import { useAuth } from "../context/AuthContext";
-const examples = [
+
+const tour = [
   [
     Files,
     "Documents",
-    "Which data store handles search?",
-    "The design notes use Qdrant for vector search.",
-    "Source · design-notes.pdf",
+    "Follow the evidence.",
+    "Open a source to see the passage behind an answer. Try it with these sample design notes.",
   ],
   [
     Brain,
     "Memory",
-    "What am I learning?",
-    "You’re learning Redis for distributed caching.",
-    "Personal memory · Skills",
+    "Decide what stays.",
+    "Archive a detail to keep it out of future answers. Restore it any time. Try the switch in this example.",
   ],
   [
     BookOpen,
-    "Study",
-    "Quiz me on my networks notes.",
-    "Which protocol resolves an IPv4 address to a local MAC address?",
-    "Reveal answer · ARP",
+    "Practice",
+    "Take a study break.",
+    "Turn a document into five questions. Try one here and get feedback as soon as you choose.",
   ],
 ];
+const sample = [
+  {
+    question: "Which protocol maps an IPv4 address to a local MAC address?",
+    options: ["DNS", "DHCP", "ARP", "HTTP"],
+    correct_answer: "ARP",
+    explanation:
+      "ARP asks devices on the local network for the matching hardware address.",
+  },
+];
 export default function Landing() {
-  const [index, setIndex] = useState(0);
   const { user } = useAuth();
-  const [, , question, answer, source] = examples[index];
+  const { scrollYProgress } = useScroll();
+  const reduced =
+    useReducedMotion() ||
+    localStorage.getItem("aura_motion_enabled") === "false";
+  const [archive, setArchive] = useState(false);
+  const destination = user ? "/app" : "/register";
   return (
     <div className="intro">
       <div>
+        <motion.div className="reading" style={{ scaleX: scrollYProgress }} />
         <header>
           <span className="a-brand">
             <Orbit />
@@ -61,39 +76,77 @@ export default function Landing() {
             Ask questions across your files, keep track of personal goals and
             turn notes into quizzes.
           </p>
-          <Link className="start" to={user ? "/app" : "/register"}>
+          <Link className="start" to={destination}>
             {user ? "Go to workspace" : "Get started"} <ArrowRight size={17} />
           </Link>
         </section>
-        <div className="demo">
-          <div>
-            <strong>Explore an example</strong>
-            <div className="suggest">
-              {examples.map(([Icon, title], i) => (
-                <button
-                  aria-pressed={index === i}
-                  key={title}
-                  onClick={() => setIndex(i)}
-                >
-                  <Icon size={15} />
-                  {title}
-                </button>
-              ))}
+        <nav className="chapters" aria-label="Interactive tour">
+          <a href="#Documents">
+            <ArrowDown size={17} />
+            Explore AURA
+          </a>
+          {tour.map(([, label], i) => (
+            <a key={label} href={"#" + label}>
+              0{i + 1} · {label}
+            </a>
+          ))}
+        </nav>
+        {tour.map(([Icon, label, title, caption], i) => (
+          <motion.div
+            id={label}
+            className="chapter"
+            key={label}
+            initial={reduced ? false : { opacity: 0.35, y: 40 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ amount: 0.18, once: true }}
+            transition={{ duration: reduced ? 0 : 0.58 }}
+          >
+            <div>
+              <small>
+                <Icon size={20} />0{i + 1} / {label}
+              </small>
+              <h2>{title}</h2>
+              <p>{caption}</p>
             </div>
-          </div>
-          <article key={index}>
-            <strong>{question}</strong>
-            <p>{answer}</p>
-            {index === 2 ? (
-              <details>
-                <summary>Reveal answer</summary>ARP · Address Resolution
-                Protocol
-              </details>
-            ) : (
-              <small>{source}</small>
-            )}
-          </article>
-        </div>
+            <article>
+              {i === 0 && (
+                <>
+                  <strong>Which data store handles search?</strong>
+                  <p>The design notes use Qdrant for vector search.</p>
+                  <details>
+                    <summary>View source · design-notes.pdf</summary>
+                    <blockquote>
+                      Store original records in PostgreSQL. Index their
+                      embeddings in Qdrant for vector search.
+                    </blockquote>
+                  </details>
+                </>
+              )}
+              {i === 1 && (
+                <>
+                  <strong>What am I learning?</strong>
+                  <p aria-live="polite">
+                    {archive
+                      ? "No active learning memories."
+                      : "You’re learning Redis for distributed caching."}
+                  </p>
+                  <button onClick={() => setArchive(!archive)}>
+                    {archive
+                      ? "Restore example memory"
+                      : "Archive example memory"}
+                  </button>
+                </>
+              )}
+              {i === 2 && <Practice questions={sample} />}
+            </article>
+          </motion.div>
+        ))}
+        <footer>
+          <Link className="start" to={destination}>
+            {user ? "Open AURA" : "Create your workspace"}{" "}
+            <ArrowRight size={17} />
+          </Link>
+        </footer>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import Practice from "../components/ui/Practice";
 import { useCallback, useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -39,6 +40,7 @@ export default function Dashboard() {
   const [question, setQuestion] = useState(""),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
+  const [quiz, setQuiz] = useState(null);
   const request = useRef();
   const refresh = useCallback(async () => {
     if (document.hidden) return;
@@ -71,14 +73,22 @@ export default function Dashboard() {
   }, [refresh]);
   async function ask() {
     if (busy || !question.trim()) return;
-    setBusy("Thinking");
+    setBusy(/quiz|test me|mcq/i.test(question) ? "Building quiz" : "Thinking");
     setError("");
     try {
       const result = await runAgent({ question: question.trim() });
+      if (result.quiz?.length) {
+        setQuiz(result.quiz);
+        setQuestion("");
+        void refresh();
+        requestAnimationFrame(() => document.querySelector(".quizBoard")?.scrollIntoView({block:"nearest"}));
+        return;
+      }
       go("/app/agent?conversation=" + result.conversation_id);
-    } catch {
+    } catch (err) {
       setError(
-        "Couldn’t get a response. Check the API and Ollama, then retry.",
+        err.response?.data?.detail ||
+          "Couldn’t get a response. Check the API and Ollama, then retry.",
       );
     } finally {
       setBusy("");
@@ -199,6 +209,12 @@ export default function Dashboard() {
             ))}
           </div>
         </section>
+        {quiz && (
+          <section className="quizBoard">
+            <button onClick={() => setQuiz(null)}>Close practice</button>
+            <Practice key={JSON.stringify(quiz)} questions={quiz} />
+          </section>
+        )}
         <div className="numbers">
           {[
             [Files, "Documents", "documents", "/app/documents"],

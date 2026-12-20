@@ -1,3 +1,4 @@
+import Practice from "../components/ui/Practice";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -114,6 +115,7 @@ function Agent() {
         role: "assistant",
         content: response.answer || "I couldn't generate an answer.",
         sources: response.sources || [],
+        quiz:response.quiz,
         steps: response.steps || [],
       };
 
@@ -340,7 +342,7 @@ function Agent() {
                                 ? `rounded-br-md ${isDark ? "bg-violet-500/[0.12] text-white/85" : "bg-violet-100 text-slate-800"}`
                                 : `rounded-bl-md border ${isDark ? "border-white/[0.07] bg-white/[0.018] text-white/65" : "border-slate-200 bg-white text-slate-700 shadow-sm"}`
                             }`}>
-                              {message.content}
+                              {message.quiz?.length ? <Practice questions={message.quiz}/> : message.content}
                             </div>
 
                             {!isUser && <AnswerActions message={message} />}

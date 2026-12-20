@@ -159,6 +159,8 @@ async def chat(
     if not final.success:
         if final.tool_name in {"quiz", "flashcards", "summarize"} and not agent_result["metadata"].get("chunks"):
             answer = "I couldn't find relevant document content for this request."
+        elif final.tool_name == "quiz":
+            raise HTTPException(status_code=502,detail=final.error)
         else:
             raise HTTPException(status_code=502, detail=f"The {final.tool_name} tool failed.")
     else:
@@ -202,7 +204,7 @@ async def chat(
     with profile("chat.memory_eligibility"):
 
         should_process_memory = (
-            MemoryEligibilityService.should_process(
+            final.tool_name != "quiz" and MemoryEligibilityService.should_process(
                 request.question
             )
         )
@@ -245,6 +247,7 @@ async def chat(
     with profile("chat.response_construction"):
 
         response = ChatResponse(
+            quiz=final.data.get("quiz") if final.success else None,
             conversation_id=conversation.id,
             answer=answer,
             steps=[{"tool":r.tool_name,"duration_ms":round(r.execution_time_ms,2),

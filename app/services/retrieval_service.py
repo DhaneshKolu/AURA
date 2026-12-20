@@ -1,3 +1,4 @@
+from functools import cached_property
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -19,26 +20,15 @@ class RetrievalService:
 
     MIN_RELEVANCE_SCORE = 0.20
 
-    def __init__(self):
+    @cached_property
+    def embedding_service(self):
+        return EmbeddingService()
 
-        # Initialize embedding service
-        with profile("retrieval.embedding_service_init"):
-
-            self.embedding_service = EmbeddingService()
-
-        # Initialize Qdrant service
-        with profile("retrieval.qdrant_service_init"):
-
-            self.qdrant_service = QdrantService()
-
-        # Make sure the collection exists
-        with profile("retrieval.collection_init"):
-
-            self.qdrant_service.create_collection()
-
-    # ==================================================
-    # SEMANTIC DOCUMENT SEARCH
-    # ==================================================
+    @cached_property
+    def qdrant_service(self):
+        service=QdrantService()
+        service.create_collection()
+        return service
 
     def search(
         self,

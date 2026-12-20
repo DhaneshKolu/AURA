@@ -42,6 +42,7 @@ class ExecutionStep(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    quiz: list[dict] | None = None
     steps: list[ExecutionStep] = Field(default_factory=list)
     conversation_id: int
     answer: str
