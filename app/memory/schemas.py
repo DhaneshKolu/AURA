@@ -66,11 +66,12 @@ class MemoryResponse(BaseModel):
     confirmation_count: int
     last_confirmed_at: datetime | None
     superseded_by_id: int | None
+    review_days: int = 180
 
     @computed_field
     @property
     def suggested_for_archive(self) -> bool:
-        return archive_suggested(self, datetime.now(timezone.utc))
+        return archive_suggested(self, datetime.now(timezone.utc), self.review_days)
 
 
 class MemorySearchRequest(BaseModel):

@@ -1,0 +1,25 @@
+import {
+  LayoutGrid,
+  Files,
+  Brain,
+  MessagesSquare,
+  History,
+  Settings2,
+} from "lucide-react";
+export const pages = [
+  ["Workspace", "/app", LayoutGrid],
+  ["Agent", "/app/agent", MessagesSquare],
+  ["Documents", "/app/documents", Files],
+  ["Memories", "/app/memories", Brain],
+  ["History", "/app/history", History],
+  ["Settings", "/app/settings", Settings2],
+];
+export function thread(c) {
+  return (
+    (c.document_id
+      ? "/app/documents/" + c.document_id + "/chat"
+      : "/app/agent") +
+    "?conversation=" +
+    c.id
+  );
+}

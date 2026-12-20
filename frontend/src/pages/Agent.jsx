@@ -114,6 +114,7 @@ function Agent() {
         role: "assistant",
         content: response.answer || "I couldn't generate an answer.",
         sources: response.sources || [],
+        steps: response.steps || [],
       };
 
       setMessages((previous) => [...previous, assistantMessage]);
@@ -195,7 +196,7 @@ function Agent() {
                       AURA Agent
                     </h1>
                     <span className="rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-2 py-0.5 text-[9px] font-medium uppercase tracking-wider text-emerald-500/80">
-                      Ready
+                      {loading ? "Working" : "Chat"}
                     </span>
                   </div>
                   <p className={`mt-0.5 text-[11px] ${secondaryText}`}>
@@ -342,6 +343,7 @@ function Agent() {
                               {message.content}
                             </div>
 
+                            {!isUser && <AnswerActions message={message} />}
                             {!isUser && message.sources?.length > 0 && (
                               <SourcePanel sources={message.sources} isDark={isDark} />
                             )}
@@ -441,7 +443,18 @@ function AgentAvatar() {
   );
 }
 
+function AnswerActions({message}){
+ const [label,setLabel]=useState("Copy")
+ return <div className="mt-2 flex flex-wrap gap-4 text-xs text-violet-400">
+ <button onClick={async()=>{try{await navigator.clipboard.writeText(message.content);setLabel("Copied")}catch{setLabel("Select text to copy")}}}>{label}</button>
+ {!!message.steps?.length && <details><summary className="cursor-pointer">How AURA answered</summary>
+ {message.steps.map((s,i)=><div key={i} className="mt-2">{s.tool.replaceAll("_"," ")} · {s.duration_ms} ms {s.selected!=null && <span> · {s.selected} memories · {s.chars}/{s.budget} characters</span>}</div>)}</details>}
+ </div>
+}
+
 function ThinkingIndicator({ isDark }) {
+  const [elapsed,setElapsed]=useState(0)
+  useEffect(()=>{const start=Date.now();const t=setInterval(()=>setElapsed(Math.floor((Date.now()-start)/1000)),1000);return ()=>clearInterval(t)},[])
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -452,7 +465,7 @@ function ThinkingIndicator({ isDark }) {
       <div className={`rounded-2xl rounded-bl-md border px-4 py-3.5 ${isDark ? "border-white/[0.07] bg-white/[0.018]" : "border-slate-200 bg-white shadow-sm"}`}>
         <div className="flex items-center gap-2">
           <span className={`text-xs ${isDark ? "text-white/30" : "text-slate-500"}`}>
-            Reasoning
+            Waiting for response · {elapsed}s
           </span>
           <span className="flex gap-1">
             {[0, 1, 2].map((index) => (

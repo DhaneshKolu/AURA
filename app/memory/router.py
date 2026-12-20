@@ -18,6 +18,8 @@ from app.memory.schemas import (
     MemorySearchResponse,
 )
 
+from app.services.memory_allocation import workspace, profile
+from app.core.config import settings
 from app.services.memory_service import MemoryService
 from app.services.memory_recall import MemoryRecall
 from app.services.memory_maintenance import InvalidTransition, change_archive
@@ -75,7 +77,20 @@ def get_memories(
 
     service = MemoryService(db)
 
-    return service.get_user_memories(user_id=current_user.id)
+    days = (
+        profile(db, current_user.id)["review_days"]
+        if settings.MEMORY_DYNAMIC_ALLOCATION
+        else 180
+    )
+    rows = service.get_user_memories(user_id=current_user.id)
+    for row in rows:
+        row.review_days = days
+    return rows
+
+
+@router.get("/workspace")
+def overview(db: Session = Depends(get_db), current_user=Depends(get_current_user)):
+    return workspace(db, current_user.id)
 
 
 # =========================================================

@@ -9,6 +9,7 @@ from app.models.memory import Memory
 from app.models.user import User
 from app.services import adaptive_memory as policy
 from app.services.context_service import ContextService
+from app.services.memory_allocation import profile
 from app.services.memory_consolidation_retrieval_service import (
     MemoryConsolidationRetrievalService,
 )
@@ -58,7 +59,24 @@ class MemoryRecall:
     def recall(self, user_id, query, top_k, *, category=None, agent=False):
         top_k = max(0, min(top_k, policy.MAX_RESULTS))
         adaptive = settings.MEMORY_ADAPTIVE_RANKING
-        if category:
+        allocation = None
+        if agent and adaptive and settings.MEMORY_DYNAMIC_ALLOCATION:
+            allocation = profile(self.db, user_id, query)
+            top_k = min(top_k, allocation["depth"])
+        count = 0
+        if category and allocation:
+            pool = self.db.query(Memory).filter_by(user_id=user_id, status="ACTIVE")
+            if category != "PROFILE":
+                pool = pool.filter_by(memory_type=category)
+
+            def candidates_iter():
+                nonlocal count
+                for row in pool.yield_per(100):
+                    count += 1
+                    yield {"memory": row, "score": None}
+
+            candidates = candidates_iter()
+        elif category:
             if category == "PROFILE":
                 rows = self.service.get_active_memories(user_id)
             else:
@@ -75,7 +93,11 @@ class MemoryRecall:
         # Broad questions may need more space than a focused semantic lookup.
         budget = None
         if agent:
-            budget = settings.MEMORY_CONTEXT_CHARS
+            budget = (
+                allocation["context_chars"]
+                if allocation
+                else settings.MEMORY_CONTEXT_CHARS
+            )
             if adaptive and not category:
                 budget = min(budget, max(512, 240 * top_k))
         now = datetime.now(timezone.utc)
@@ -88,6 +110,7 @@ class MemoryRecall:
             top_k=top_k,
             adaptive=adaptive,
             budget=budget,
+            capacity=allocation["capacity"] if allocation else None,
         )
         try:
             self._track(user_id, data, now)
@@ -98,7 +121,9 @@ class MemoryRecall:
             "search_mode": "memory_type" if category else "semantic",
             "memory_type": category,
             "adaptive": adaptive,
-            "candidate_count": len(candidates),
+            "effective_depth": top_k,
+            "working_capacity": allocation["capacity"] if allocation else None,
+            "candidate_count": count if category and allocation else len(candidates),
             "selected_count": len(data),
             "ranked_source_ids": [row["id"] for row in data],
             "context_budget": budget,

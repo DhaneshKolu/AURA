@@ -1,4 +1,5 @@
 import time
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -136,6 +137,7 @@ async def chat(
             content=request.question,
         )
 
+        conversation.updated_at=datetime.now(timezone.utc).replace(tzinfo=None)
         db.add(user_message)
         db.commit()
 
@@ -245,6 +247,11 @@ async def chat(
         response = ChatResponse(
             conversation_id=conversation.id,
             answer=answer,
+            steps=[{"tool":r.tool_name,"duration_ms":round(r.execution_time_ms,2),
+                    "selected":r.metadata.get("selected_count"),
+                    "chars":r.metadata.get("context_chars"),
+                    "budget":r.metadata.get("context_budget")}
+                   for r in agent_result["results"]],
             sources=[
                 ChatSource(**source)
                 for source in sources

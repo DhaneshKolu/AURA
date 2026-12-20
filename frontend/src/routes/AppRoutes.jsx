@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Landing from "../pages/Landing";
 import Login from "../pages/Login";
 import Register from "../pages/Register";
@@ -15,6 +15,7 @@ const History = lazy(() => import("../pages/History"));
 const Settings = lazy(() => import("../pages/Settings"));
 
 export default function AppRoutes() {
+  const location = useLocation();
   return (
     <Suspense fallback={<p role="status" className="p-6 text-slate-500">Loading…</p>}>
       <Routes>
@@ -29,7 +30,7 @@ export default function AppRoutes() {
           <Route path="/app/history" element={<History />} />
           <Route path="/app/memories" element={<Memories />} />
           <Route path="/app/settings" element={<Settings />} />
-          <Route path="/app/agent" element={<Agent />} />
+          <Route path="/app/agent" element={<Agent key={location.key} />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

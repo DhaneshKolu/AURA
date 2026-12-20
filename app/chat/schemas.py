@@ -33,7 +33,16 @@ class ChatSource(BaseModel):
     content: str
 
 
+class ExecutionStep(BaseModel):
+    tool: str
+    duration_ms: float
+    selected: int | None = None
+    chars: int | None = None
+    budget: int | None = None
+
+
 class ChatResponse(BaseModel):
+    steps: list[ExecutionStep] = Field(default_factory=list)
     conversation_id: int
     answer: str
     sources: list[ChatSource]

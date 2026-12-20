@@ -63,6 +63,7 @@ function Settings() {
   }, [topK]);
 
   useEffect(() => {
+    document.documentElement.dataset.motion=motionEnabled?"on":"off";
     localStorage.setItem(
       "aura_motion_enabled",
       String(motionEnabled)

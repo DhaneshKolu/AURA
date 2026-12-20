@@ -12,3 +12,10 @@ celery_app = Celery(
 celery_app.autodiscover_tasks(
     ["app.workers"]
 )
+
+celery_app.conf.beat_schedule = {
+    "review-skills": {
+        "task": "app.workers.tasks.review_skills",
+        "schedule": 21600.0,
+    }
+}

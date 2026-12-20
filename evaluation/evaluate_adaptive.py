@@ -138,6 +138,8 @@ def metrics(ids, expected, k):
 async def run_case(row, adaptive, live):
     question, k, expected, keywords = row
     with ExitStack() as stack:
+        # Preserve the original ranking-only comparison.
+        stack.enter_context(patch.object(settings,"MEMORY_DYNAMIC_ALLOCATION",False))
         # Recreate the same state for each question so prior access counts cannot bias comparisons.
         engine = create_engine("sqlite://")
         stack.callback(engine.dispose)

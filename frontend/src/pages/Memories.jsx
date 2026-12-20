@@ -89,6 +89,32 @@ function Memories() {
     loadMemories();
   }, []);
 
+  // Only refresh the list. Repeating semantic searches would inflate access counts.
+  useEffect(() => {
+    if (searching || isSearchMode || loading || changingId || editingMemory || deletingMemoryId || showCreateModal) return;
+    let active = true;
+    let running = false;
+    async function refresh() {
+      if (document.hidden || running) return;
+      running = true;
+      try {
+        const rows = await getMemories();
+        if (active) setMemories(rows);
+      } catch {
+        // Keep the last successful snapshot while the API reconnects.
+      } finally {
+        running = false;
+      }
+    }
+    const timer = setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [searching, isSearchMode, loading, changingId, editingMemory, deletingMemoryId, showCreateModal]);
+
   // =================================================
   // LOAD MEMORIES
   // =================================================
@@ -536,7 +562,7 @@ function Memories() {
               <p className={`mt-3 text-sm ${theme.secondary}`}>
                 {{
                   ACTIVE: "AURA uses active memories to personalize answers.",
-                  REVIEW: "Low-priority memories unused for 180 days. You decide what to archive.",
+                  REVIEW: "Low-priority memories past your inactivity threshold. You decide what to archive.",
                   ARCHIVED: "These memories stay out of answers until you restore them.",
                   HISTORY: "Replaced and conflicting memories are excluded from answers.",
                 }[view]}

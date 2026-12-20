@@ -1,5 +1,7 @@
 # Adaptive memory and agent evaluation
 
+The [workspace guide](WORKSPACE.md) describes the per-user limits layered over this baseline, including variable archive review intervals and optional periodic catch-up.
+
 ## Decisions at retrieval time
 
 The planner and memory tool share a category detector. An explicit learning query reads active skills directly from SQL. General profile questions can draw from all active categories. Other personal recall requests use cosine similarity. The semantic search API always returns original rows with a raw similarity score and a separate priority.

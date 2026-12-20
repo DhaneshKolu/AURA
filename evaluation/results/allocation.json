@@ -1,0 +1,122 @@
+[
+  {
+    "profile": "light",
+    "mode": "fixed",
+    "candidates": 100,
+    "capacity": 500,
+    "returned": 5,
+    "target_at_one": true,
+    "chars": 211,
+    "median_selection_ms": 0.491
+  },
+  {
+    "profile": "light",
+    "mode": "dynamic",
+    "candidates": 100,
+    "capacity": 141,
+    "returned": 3,
+    "target_at_one": true,
+    "chars": 131,
+    "median_selection_ms": 0.596
+  },
+  {
+    "profile": "light",
+    "mode": "fixed",
+    "candidates": 1000,
+    "capacity": 500,
+    "returned": 5,
+    "target_at_one": true,
+    "chars": 219,
+    "median_selection_ms": 5.39
+  },
+  {
+    "profile": "light",
+    "mode": "dynamic",
+    "candidates": 1000,
+    "capacity": 141,
+    "returned": 3,
+    "target_at_one": true,
+    "chars": 135,
+    "median_selection_ms": 5.981
+  },
+  {
+    "profile": "regular",
+    "mode": "fixed",
+    "candidates": 100,
+    "capacity": 500,
+    "returned": 5,
+    "target_at_one": true,
+    "chars": 211,
+    "median_selection_ms": 0.563
+  },
+  {
+    "profile": "regular",
+    "mode": "dynamic",
+    "candidates": 100,
+    "capacity": 786,
+    "returned": 6,
+    "target_at_one": true,
+    "chars": 251,
+    "median_selection_ms": 0.519
+  },
+  {
+    "profile": "regular",
+    "mode": "fixed",
+    "candidates": 1000,
+    "capacity": 500,
+    "returned": 5,
+    "target_at_one": true,
+    "chars": 219,
+    "median_selection_ms": 5.499
+  },
+  {
+    "profile": "regular",
+    "mode": "dynamic",
+    "candidates": 1000,
+    "capacity": 786,
+    "returned": 6,
+    "target_at_one": true,
+    "chars": 261,
+    "median_selection_ms": 6.005
+  },
+  {
+    "profile": "heavy",
+    "mode": "fixed",
+    "candidates": 100,
+    "capacity": 500,
+    "returned": 5,
+    "target_at_one": true,
+    "chars": 211,
+    "median_selection_ms": 0.497
+  },
+  {
+    "profile": "heavy",
+    "mode": "dynamic",
+    "candidates": 100,
+    "capacity": 1500,
+    "returned": 10,
+    "target_at_one": true,
+    "chars": 411,
+    "median_selection_ms": 0.517
+  },
+  {
+    "profile": "heavy",
+    "mode": "fixed",
+    "candidates": 1000,
+    "capacity": 500,
+    "returned": 5,
+    "target_at_one": true,
+    "chars": 219,
+    "median_selection_ms": 5.845
+  },
+  {
+    "profile": "heavy",
+    "mode": "dynamic",
+    "candidates": 1000,
+    "capacity": 1500,
+    "returned": 10,
+    "target_at_one": true,
+    "chars": 429,
+    "median_selection_ms": 4.916
+  }
+]

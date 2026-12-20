@@ -192,3 +192,21 @@ class PolicyTests(unittest.TestCase):
             self.assertLogs(level="ERROR"),
         ):
             schedule_consolidation(memory(memory_type="SKILL"))
+
+    def test_working_capacity_retains_best_late_match(self):
+        pool = [(memory(i), None) for i in range(1, 202)]
+        pool.append((memory(202, content="I prefer Java for banking."), None))
+        rows = rank(*pool, capacity=100, query="What do I prefer for banking?")
+        self.assertEqual(rows[0]["id"], 202)
+
+    def test_budget_bounds_and_inactivity(self):
+        from app.services.memory_allocation import allocate
+
+        args = (80, 150, 20, 20, 5)
+        regular = allocate(*args, 0)
+        self.assertLess(allocate(*args, 90)["depth"], regular["depth"])
+        self.assertGreater(
+            allocate(*args, 0, "compare my projects")["depth"], regular["depth"]
+        )
+        with patch.object(settings, "MEMORY_CONTEXT_CHARS", 200):
+            self.assertEqual(allocate(*args, 0)["context_chars"], 200)

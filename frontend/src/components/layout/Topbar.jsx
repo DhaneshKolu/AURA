@@ -1,133 +1,126 @@
-import {  LogOut } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+import { useState, useRef, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import {
-  Bell,
+  LogOut,
+  Sun,
+  Moon,
+  Search,
+  Menu,
+  X,
+  MessageCircle,
+  FileText,
 } from "lucide-react";
-function Topbar() {
-  const { user, logout } = useAuth();
-
-  const initial =
-    user?.email?.charAt(0)?.toUpperCase() || "U";
-
+import { useAuth } from "../../context/AuthContext";
+import { useTheme } from "../../context/ThemeContext";
+import { pages, thread } from "./navigation";
+import api from "../../api/client";
+export default function Topbar() {
+  const { user, logout } = useAuth(),
+    { isDark, toggleTheme } = useTheme(),
+    { pathname } = useLocation();
+  const modal = useRef(null),
+    input = useRef(null),
+    go = useNavigate();
+  const [q, setQ] = useState(""),
+    [items, setItems] = useState([]);
+  const matches = [...pages, ...items].filter(([label]) =>
+    label.toLowerCase().includes(q.toLowerCase()),
+  );
+  useEffect(() => {
+    function key(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        modal.current.showModal();
+        input.current.focus();
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  function search() {
+    setQ("");
+    modal.current.showModal();
+    input.current.focus();
+  }
+  function recent() {
+    api
+      .get("/memories/workspace")
+      .then(({ data }) =>
+        setItems([
+          ...data.recent.map((c) => [
+            c.title || "Conversation",
+            thread(c),
+            MessageCircle,
+          ]),
+          ...data.files.map((f) => [
+            f.title,
+            "/app/documents/" + f.id,
+            FileText,
+          ]),
+        ]),
+      )
+      .catch(() => setItems([]));
+  }
   return (
-    <header className="fixed left-0 right-0 top-0 z-30 h-16 md:left-64">
-
-      <div className="flex h-full items-center justify-end px-4 md:px-8">
-
-        {/* ================================================
-            MOBILE BRAND
-        ================================================= */}
-
-        <div className="absolute left-1/2 -translate-x-1/2 sm:hidden">
-          <span className="text-sm font-semibold tracking-[0.18em] text-white/90">
-            AURA
-          </span>
-        </div>
-
-        {/* ================================================
-            RIGHT ACTIONS
-        ================================================= */}
-
-        <div className="flex items-center gap-2">
-
-          {/* ==============================================
-              NOTIFICATIONS
-          ============================================== */}
-
-      
-
-          {/* ==============================================
-              PROFILE / LOGOUT
-          ============================================== */}
-
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Logout"
-            title={`Logout ${user?.email || ""}`}
-            className="
-              group
-              flex
-              h-10
-              w-10
-              items-center
-              overflow-hidden
-              rounded-full
-              border
-              border-white/[0.08]
-              bg-white/[0.035]
-              shadow-[0_4px_20px_rgba(0,0,0,0.15)]
-              transition-all
-              duration-300
-              ease-out
-
-              hover:w-[112px]
-              hover:border-violet-500/25
-              hover:bg-violet-500/[0.08]
-              hover:shadow-[0_4px_25px_rgba(139,92,246,0.12)]
-            "
-          >
-
-            {/* AVATAR */}
-
-            <span
-              className="
-                flex
-                h-10
-                w-10
-                shrink-0
-                items-center
-                justify-center
-                rounded-full
-                bg-gradient-to-br
-                from-violet-500
-                to-indigo-600
-                text-sm
-                font-medium
-                text-white
-                shadow-[0_0_18px_rgba(139,92,246,0.20)]
-                transition-transform
-                duration-300
-                group-hover:scale-[0.88]
-              "
-            >
-              {initial}
-            </span>
-
-            {/* LOGOUT */}
-
-            <span
-              className="
-                flex
-                min-w-[72px]
-                items-center
-                justify-center
-                gap-1.5
-                whitespace-nowrap
-                text-xs
-                font-medium
-                text-white/60
-                opacity-0
-                transition-all
-                duration-200
-                group-hover:text-white/85
-                group-hover:opacity-100
-              "
-            >
-              <LogOut
-                size={14}
-                strokeWidth={1.8}
-              />
-
-              Logout
-            </span>
-
+    <header className="bar">
+      <button className="md:hidden" onClick={search} aria-label="Navigation">
+        <Menu size={20} />
+      </button>
+      <strong>
+        {pages.find((p) => p[1] === pathname)?.[0] || "Documents"}
+      </strong>
+      <button
+        className="lookup"
+        onClick={search}
+        aria-label="Find pages and recent items"
+      >
+        <Search size={16} />
+        <span className="hidden sm:inline">Quick find</span>
+        <kbd className="hidden sm:inline">Ctrl K</kbd>
+      </button>
+      <button onClick={toggleTheme} aria-label="Change theme">
+        {isDark ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
+      <Link className="avatar" to="/app/settings" title={user.email}>
+        {user.email[0].toUpperCase()}
+      </Link>
+      <button aria-label="Sign out" title="Sign out" onClick={logout}>
+        <LogOut size={17} />
+      </button>
+      <dialog
+        ref={modal}
+        className="finder"
+        aria-label="Quick find"
+        onClose={() => setQ("")}
+      >
+        <div>
+          <Search size={18} />
+          <input
+            ref={input}
+            value={q}
+            onFocus={recent}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches.length) {
+                modal.current.close();
+                go(matches[0][1]);
+              }
+            }}
+            placeholder="Find a page or recent item…"
+            aria-label="Quick find"
+          />
+          <button onClick={() => modal.current.close()} aria-label="Close">
+            <X size={18} />
           </button>
-
         </div>
-      </div>
+        {matches.map(([label, path, Icon]) => (
+          <Link key={path} to={path} onClick={() => modal.current.close()}>
+            <Icon size={17} />
+            <span className="truncate">{label}</span>
+          </Link>
+        ))}
+        {!matches.length && <p className="p-5">No matches</p>}
+      </dialog>
     </header>
   );
 }
-
-export default Topbar;

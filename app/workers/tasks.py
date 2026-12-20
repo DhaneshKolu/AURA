@@ -229,3 +229,27 @@ def schedule_consolidation(memory):
             consolidate_memory.apply_async(args=(memory.user_id, memory.id), retry=False)
     except Exception:
         logger.exception("[CONSOLIDATION] Failed to queue optional maintenance")
+
+
+@celery_app.task(name="app.workers.tasks.review_skills", ignore_result=True)
+def review_skills():
+    """Periodic catch-up for missed skill events. Stagger users by owner ID."""
+    from datetime import datetime, timezone
+    from app.models import Memory
+    from app.services.memory_allocation import profile
+
+    if not settings.MEMORY_AUTO_CONSOLIDATE or not settings.MEMORY_DYNAMIC_ALLOCATION:
+        return
+    slot = int(datetime.now(timezone.utc).timestamp() // 21600)
+    with SessionLocal() as db:
+        skills = db.query(Memory).filter_by(status="ACTIVE",memory_type="SKILL")
+        owners = skills.with_entities(Memory.user_id).distinct().all()
+        for (owner,) in owners:
+            slots = profile(db,owner)["maintenance_hours"] // 6
+            if (slot + owner) % slots:
+                continue
+            rows = skills.filter_by(user_id=owner).order_by(Memory.id)
+            count = rows.count()
+            if count:
+                offset = (slot // slots) % count
+                schedule_consolidation(rows.offset(offset).first())

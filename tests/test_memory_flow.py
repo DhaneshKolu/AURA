@@ -369,3 +369,73 @@ class MemoryFlow(unittest.TestCase):
         self.login(2)
         self.assertEqual(self.client.post("chat", json=query).status_code, 404)
         self.assertEqual(self.client.get(f"documents/{doc_id}").status_code, 404)
+
+    def test_owner_profile_and_limits(self):
+        from app.services.memory_allocation import allocate
+
+        with patch.object(settings, "MEMORY_DYNAMIC_ALLOCATION", True):
+            cold = allocate(0, 0, 0, 0, 0, 0)
+            busy = allocate(200, 800, 80, 90, 30, 0)
+            self.assertEqual(cold["depth"], 3)
+            self.assertEqual(busy["capacity"], 1500)
+            self.assertLess(busy["maintenance_hours"], cold["maintenance_hours"])
+            for i in range(5):
+                self.store(f"I am learning Topic{i}.")
+            self.generate.return_value = "Your subjects."
+            self.client.post("chat", json={"question": "What are my skills?"})
+            stats = self.client.get("memories/workspace").json()
+            self.assertEqual(
+                (stats["active"], stats["messages"], stats["accessed"]), (5, 1, 3)
+            )
+            self.assertEqual(stats["daily"][-1]["count"], 1)
+            self.login(2)
+            other = self.client.get("memories/workspace").json()
+            self.assertEqual(
+                (other["active"], other["messages"], other["recent"]), (0, 0, [])
+            )
+
+    def test_store_audit(self):
+        from evaluation.check_stores import differences
+        from app.services.qdrant_service import QdrantService
+
+        key = self.store("I am learning Redis.")
+        service = QdrantService()
+        report = differences(
+            service.client, service.MEMORY_COLLECTION_NAME, {key: (1,)}, ["user_id"]
+        )
+        self.assertEqual(sum(report.values()), 0)
+        self.assertEqual(
+            differences(
+                service.client, service.MEMORY_COLLECTION_NAME, {}, ["user_id"]
+            )["orphan"],
+            1,
+        )
+
+    def test_fixed_fallback_and_response_trace(self):
+        for i in range(5):
+            self.store(f"I am learning Topic{i}.")
+        self.generate.return_value = "Your skills."
+        with patch.object(settings, "MEMORY_DYNAMIC_ALLOCATION", False):
+            answer = self.client.post(
+                "chat", json={"question": "What are my skills?"}
+            ).json()
+            self.assertEqual(answer["steps"][0]["selected"], 5)
+            self.assertNotIn("ranked_source_ids", str(answer["steps"]))
+            self.assertFalse(self.client.get("memories/workspace").json()["adaptive"])
+
+    def test_periodic_catchup_selects_one_active_skill(self):
+        key = self.store("I am learning Redis.")
+        self.dispatch.reset_mock()
+        with (
+            patch.object(settings, "MEMORY_DYNAMIC_ALLOCATION", True),
+            patch(
+                "app.services.memory_allocation.profile",
+                return_value={"maintenance_hours": 6},
+            ),
+        ):
+            tasks.review_skills.run()
+            self.dispatch.assert_called_once_with(args=(1, key), retry=False)
+            self.client.post(f"memories/{key}/archive")
+            self.dispatch.reset_mock()
+            tasks.review_skills.run()
+            self.dispatch.assert_not_called()

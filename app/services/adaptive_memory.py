@@ -1,5 +1,6 @@
 """Read-time policy. Never use retrieval priority to approve writes or deletion."""
 
+import heapq
 import math
 import re
 from datetime import datetime, timezone
@@ -43,7 +44,7 @@ def priority(memory, now: datetime, similarity: float | None = None) -> float:
     return 0.8 * min(1.0, max(0.0, similarity)) + 0.2 * metadata
 
 
-def archive_suggested(memory, now: datetime) -> bool:
+def archive_suggested(memory, now: datetime, review_days=180) -> bool:
     """A review hint only. Protect goals, high importance and repeated assertions."""
     last_activity = max(
         utc(t)
@@ -60,7 +61,7 @@ def archive_suggested(memory, now: datetime) -> bool:
         and memory.memory_type != "GOAL"
         and memory.confirmation_count == 1
         and memory.importance_score < 0.5
-        and age_days(last_activity, now) >= 180
+        and age_days(last_activity, now) >= review_days
     )
 
 
@@ -77,7 +78,18 @@ GENERIC = terms(
 )
 
 
-def select(candidates, *, user_id, query, category, top_k, now, adaptive, budget=None):
+def select(
+    candidates,
+    *,
+    user_id,
+    query,
+    category,
+    top_k,
+    now,
+    adaptive,
+    budget=None,
+    capacity=None,
+):
     """Return serialized originals in rank order. A null category means vector search."""
     ranked = []
     focus = terms(query) - GENERIC if category else set()
@@ -101,7 +113,17 @@ def select(candidates, *, user_id, query, category, top_k, now, adaptive, budget
         if adaptive and focus:
             overlap = len(focus & terms(memory.content)) / len(focus)
             weight = 0.8 * overlap + 0.2 * weight
-        ranked.append((weight, memory, score))
+        if capacity is None:
+            ranked.append((weight, memory, score))
+        else:
+            entry = (weight, utc(memory.created_at), memory.id, memory, score)
+            if len(ranked) < capacity:
+                heapq.heappush(ranked, entry)
+            else:
+                heapq.heappushpop(ranked, entry)
+
+    if capacity is not None:
+        ranked = [(weight, memory, score) for weight, _, _, memory, score in ranked]
 
     if adaptive:
         ranked.sort(key=lambda x: (x[0], utc(x[1].created_at), x[1].id), reverse=True)
