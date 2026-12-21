@@ -11,6 +11,7 @@ class DocumentResponse(BaseModel):
     file_type: str
     file_size: int
     status: DocumentStatus
+    text_ready: bool = False
     error_message: str | None
     created_at: datetime
 

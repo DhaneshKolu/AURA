@@ -74,7 +74,6 @@ async def chat(
     # --------------------------------------------------
 
     if document_id is not None:
-
         document = db.scalar(
             select(Document).where(
                 Document.id == document_id,
@@ -93,9 +92,7 @@ async def chat(
     # --------------------------------------------------
 
     with profile("chat.conversation_lookup"):
-
         if request.conversation_id is not None:
-
             conversation = db.scalar(
                 select(Conversation).where(
                     Conversation.id == request.conversation_id,
@@ -104,7 +101,6 @@ async def chat(
             )
 
         else:
-
             conversation = None
 
     # --------------------------------------------------
@@ -112,9 +108,7 @@ async def chat(
     # --------------------------------------------------
 
     if conversation is None:
-
         with profile("chat.conversation_create"):
-
             conversation = Conversation(
                 user_id=current_user.id,
                 document_id=document_id,
@@ -130,14 +124,17 @@ async def chat(
     # --------------------------------------------------
 
     with profile("chat.save_user_message"):
-
+        if "document_id" in request.model_fields_set:
+            conversation.document_id = document_id
+        else:
+            document_id = conversation.document_id
         user_message = Message(
             conversation_id=conversation.id,
             role="user",
             content=request.question,
         )
 
-        conversation.updated_at=datetime.now(timezone.utc).replace(tzinfo=None)
+        conversation.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.add(user_message)
         db.commit()
 
@@ -146,7 +143,6 @@ async def chat(
     # --------------------------------------------------
 
     with profile("chat.agent_execution"):
-
         agent_result = await agent_service.run(
             db=db,
             user_id=current_user.id,
@@ -157,16 +153,22 @@ async def chat(
 
     final = agent_result["results"][-1]
     if not final.success:
-        if final.tool_name in {"quiz", "flashcards", "summarize"} and not agent_result["metadata"].get("chunks"):
-            answer = "I couldn't find relevant document content for this request."
+        if final.tool_name in {"quiz", "flashcards", "summarize"} and not agent_result[
+            "metadata"
+        ].get("chunks"):
+            answer = "No matching passages yet. Attach a readable file, wait for processing to finish or try a different topic."
         elif final.tool_name == "quiz":
-            raise HTTPException(status_code=502,detail=final.error)
+            raise HTTPException(status_code=502, detail=final.error)
         else:
-            raise HTTPException(status_code=502, detail=f"The {final.tool_name} tool failed.")
+            raise HTTPException(
+                status_code=502, detail=f"The {final.tool_name} tool failed."
+            )
     else:
         answer = format_answer(final.data)
         if not answer.strip():
-            raise HTTPException(status_code=502, detail="The agent returned an empty response.")
+            raise HTTPException(
+                status_code=502, detail="The agent returned an empty response."
+            )
 
     # --------------------------------------------------
     # Extract sources
@@ -187,7 +189,6 @@ async def chat(
     # --------------------------------------------------
 
     with profile("chat.save_assistant_message"):
-
         assistant_message = Message(
             conversation_id=conversation.id,
             role="assistant",
@@ -202,23 +203,20 @@ async def chat(
     # --------------------------------------------------
 
     with profile("chat.memory_eligibility"):
-
-        should_process_memory = (
-            final.tool_name != "quiz" and MemoryEligibilityService.should_process(
-                request.question
-            )
-        )
+        should_process_memory = final.tool_name not in {
+            "study_plan",
+            "summarize",
+            "quiz",
+            "flashcards",
+        } and MemoryEligibilityService.should_process(request.question)
 
     # --------------------------------------------------
     # Dispatch background memory processing
     # --------------------------------------------------
 
     if should_process_memory:
-
         try:
-
             with profile("chat.memory_task_dispatch"):
-
                 memory_task = process_memory.delay(
                     user_id=current_user.id,
                     user_message=request.question,
@@ -230,44 +228,38 @@ async def chat(
             )
 
         except Exception:
-
-            logger.exception(
-                "[MEMORY] Failed to queue memory task"
-            )
+            logger.exception("[MEMORY] Failed to queue memory task")
 
     else:
-
-        logger.info(
-            "[MEMORY] Skipped by eligibility filter"
-        )
+        logger.info("[MEMORY] Skipped by eligibility filter")
     # --------------------------------------------------
     # Build response
     # --------------------------------------------------
 
     with profile("chat.response_construction"):
-
         response = ChatResponse(
+            flashcards=final.data.get("flashcards") if final.success else None,
             quiz=final.data.get("quiz") if final.success else None,
             conversation_id=conversation.id,
             answer=answer,
-            steps=[{"tool":r.tool_name,"duration_ms":round(r.execution_time_ms,2),
-                    "selected":r.metadata.get("selected_count"),
-                    "chars":r.metadata.get("context_chars"),
-                    "budget":r.metadata.get("context_budget")}
-                   for r in agent_result["results"]],
-            sources=[
-                ChatSource(**source)
-                for source in sources
+            steps=[
+                {
+                    "tool": r.tool_name,
+                    "duration_ms": round(r.execution_time_ms, 2),
+                    "selected": r.metadata.get("selected_count"),
+                    "chars": r.metadata.get("context_chars"),
+                    "budget": r.metadata.get("context_budget"),
+                }
+                for r in agent_result["results"]
             ],
+            sources=[ChatSource(**source) for source in sources],
         )
 
     # --------------------------------------------------
     # Total handler duration
     # --------------------------------------------------
 
-    total_ms = (
-        time.perf_counter() - request_start
-    ) * 1000
+    total_ms = (time.perf_counter() - request_start) * 1000
 
     logger.info(
         "[CHAT] total_handler_duration=%.2f ms",

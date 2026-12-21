@@ -350,6 +350,9 @@ class MemoryFlow(unittest.TestCase):
             "app.services.retrieval_service.EmbeddingService",
         ):
             encoder = self.enterContext(patch(target))
+            encoder.return_value.embed_texts.side_effect = lambda texts: [
+                [1.0] + [0.0] * 383 for _ in texts
+            ]
             encoder.return_value.embed_text.return_value = [1.0] + [0.0] * 383
         upload = self.client.post(
             "documents/upload",
@@ -510,3 +513,166 @@ class MemoryFlow(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
         self.assertLess(len(self.generate.call_args.args[0]), 3000)
         self.assertEqual(self.generate.call_args.kwargs["schema"]["maxItems"], 5)
+
+    def study_document(self, user=1, n=1, status="COMPLETED"):
+        from app.models import Document, DocumentChunk
+        from app.models.document import DocumentStatus
+
+        with self.sessions() as db:
+            doc = Document(
+                user_id=user,
+                filename="notes.txt",
+                stored_filename=uuid4().hex,
+                file_path="unused",
+                file_type=".txt",
+                file_size=200,
+                status=DocumentStatus[status],
+            )
+            db.add(doc)
+            db.flush()
+            doc_id = doc.id
+            for i in range(n):
+                db.add(
+                    DocumentChunk(
+                        document_id=doc_id,
+                        chunk_index=i,
+                        content=f"Section {i}. The final protocol for section {i} uses ordered delivery.",
+                    )
+                )
+            db.commit()
+            return doc_id
+
+    def test_plan_without_document_or_embedding(self):
+        result = self.client.post(
+            "chat", json={"question": "Create a study plan for me"}
+        ).json()
+        self.assertIn("Day 7", result["answer"])
+        self.assertEqual([s["tool"] for s in result["steps"]], ["study_plan"])
+        self.delay.assert_not_called()
+        self.generate.assert_not_called()
+
+    def test_plan_current_skill_and_owner(self):
+        key = self.store("I am learning Redis.")
+        self.login(2)
+        self.store("I am learning Kubernetes.")
+        self.login(1)
+        query = {"question": "Create a study plan for me"}
+        answer = self.client.post("chat", json=query).json()["answer"]
+        self.assertIn("Redis", answer)
+        self.assertNotIn("Kubernetes", answer)
+        self.client.post(f"memories/{key}/archive")
+        self.assertNotIn("Redis", self.client.post("chat", json=query).json()["answer"])
+
+    def test_plan_explicit_topic(self):
+        plan = self.client.post(
+            "chat", json={"question": "Create a 3-day study plan for networking"}
+        ).json()["answer"]
+        self.assertIn("networking", plan)
+        self.assertIn("Day 3", plan)
+        self.assertNotIn("Day 4", plan)
+
+    def test_general_sample_and_account_boundary(self):
+        from app.services.retrieval_service import RetrievalService
+
+        doc = self.study_document(n=150)
+        self.study_document(user=2)
+        self.study_document(status="FAILED")
+        with self.sessions() as db:
+            chunks = RetrievalService().get_all_user_chunks(db, 1)
+            self.assertEqual({c["document_id"] for c in chunks}, {doc})
+            self.assertEqual(len(chunks), 32)
+            self.assertEqual(
+                [chunks[0]["chunk_index"], chunks[-1]["chunk_index"]], [0, 149]
+            )
+
+    def test_text_available_while_indexing(self):
+        doc = self.study_document(status="PROCESSING")
+        self.assertTrue(self.client.get(f"documents/{doc}").json()["text_ready"])
+        for question in [
+            "Summarize",
+            "Summary",
+            "Summarise it",
+            "Summarize my documents.",
+            "Create a study plan for me",
+        ]:
+            data = self.client.post(
+                "chat", json={"question": question, "document_id": doc}
+            ).json()
+            self.assertIn("ordered delivery", data["answer"])
+            self.assertEqual(data["sources"][0]["document_id"], doc)
+        self.generate.assert_not_called()
+        self.delay.assert_not_called()
+
+    def test_summary_fallback_and_bounds(self):
+        doc = self.study_document(n=80)
+        self.generate.side_effect = TimeoutError()
+        data = self.client.post(
+            "chat",
+            json={
+                "question": "Write a detailed summary of my documents.",
+                "document_id": doc,
+            },
+        ).json()
+        self.assertIn("unavailable", data["answer"])
+        self.assertLess(len(self.generate.call_args.args[0]), 2600)
+        self.assertEqual(self.generate.call_args.kwargs["max_tokens"], 220)
+        self.assertLessEqual(len(data["sources"]), 6)
+
+    def test_attach_switch_detach(self):
+        doc = self.study_document()
+        other = self.study_document()
+        hidden = self.study_document(user=2)
+        cid = self.client.post(
+            "chat", json={"question": "Create a study plan for me"}
+        ).json()["conversation_id"]
+        request = {"conversation_id": cid, "question": "Summarize"}
+        for key in [doc, other]:
+            result = self.client.post(
+                "chat", json={**request, "document_id": key}
+            ).json()
+            self.assertEqual(result["conversation_id"], cid)
+            self.assertEqual([s["document_id"] for s in result["sources"]], [key])
+        self.assertEqual(
+            self.client.post(
+                "chat", json={**request, "document_id": hidden}
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(f"conversations/{cid}").json()["document_id"], other
+        )
+        self.assertEqual(
+            self.client.post("chat", json=request).json()["sources"][0]["document_id"],
+            other,
+        )
+        self.client.post("chat", json={**request, "document_id": None})
+        saved = self.client.get(f"conversations/{cid}").json()
+        self.assertIsNone(saved["document_id"])
+        self.assertEqual(len(saved["messages"]), 10)
+
+    def test_chat_memory_roundtrip(self):
+        from types import SimpleNamespace
+
+        def run(**kwargs):
+            result = tasks.process_memory.run(**kwargs)
+            self.assertEqual(result["status"], "completed")
+            return SimpleNamespace(id="inline")
+
+        self.delay.side_effect = run
+        self.generate.return_value = "Acknowledged"
+        with patch("app.agent.tools.document_search.RetrievalService") as search:
+            search.return_value.search.return_value = []
+            for _ in range(2):
+                self.assertEqual(
+                    self.client.post(
+                        "chat", json={"question": "I am learning Redis."}
+                    ).status_code,
+                    200,
+                )
+        self.assertEqual(self.delay.call_count, 2)
+        records = self.client.get("memories").json()
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0]["confirmation_count"], 2)
+        self.client.post("chat", json={"question": "What am I learning?"})
+        self.assertIn("I am learning Redis.", self.generate.call_args.args[0])
+        self.assertEqual(self.delay.call_count, 2)

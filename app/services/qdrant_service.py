@@ -14,21 +14,16 @@ from app.core.config import settings
 
 
 class QdrantService:
-
     VECTOR_SIZE = 384
 
     # Separate collection for persistent user memories
     MEMORY_COLLECTION_NAME = "aura_memories"
 
     def __init__(self):
-        self.client = QdrantClient(
-            url=settings.QDRANT_URL
-        )
+        self.client = QdrantClient(url=settings.QDRANT_URL)
 
         # Existing document collection
-        self.collection_name = (
-            settings.QDRANT_COLLECTION_NAME
-        )
+        self.collection_name = settings.QDRANT_COLLECTION_NAME
 
     # =========================================================
     # DOCUMENT COLLECTION
@@ -40,13 +35,10 @@ class QdrantService:
         does not already exist.
         """
 
-        collections = (
-            self.client.get_collections().collections
-        )
+        collections = self.client.get_collections().collections
 
         exists = any(
-            collection.name == self.collection_name
-            for collection in collections
+            collection.name == self.collection_name for collection in collections
         )
 
         if not exists:
@@ -64,18 +56,35 @@ class QdrantService:
         collection exists.
         """
 
-        collections = (
-            self.client.get_collections().collections
-        )
+        collections = self.client.get_collections().collections
 
         return any(
-            collection.name == self.collection_name
-            for collection in collections
+            collection.name == self.collection_name for collection in collections
         )
 
     # =========================================================
     # DOCUMENT CHUNKS
     # =========================================================
+
+    def upsert_chunks(self, document, rows, vectors):
+        self.client.upsert(
+            collection_name=self.collection_name,
+            points=[
+                PointStruct(
+                    id=row.id,
+                    vector=vector,
+                    payload={
+                        "user_id": document.user_id,
+                        "document_id": document.id,
+                        "chunk_id": row.id,
+                        "chunk_index": row.chunk_index,
+                        "filename": document.filename,
+                        "content": row.content,
+                    },
+                )
+                for row, vector in zip(rows, vectors, strict=True)
+            ],
+        )
 
     def upsert_chunk(
         self,
@@ -117,20 +126,14 @@ class QdrantService:
 
         query_filter = None
 
-        if (
-            user_id is not None
-            or document_id is not None
-        ):
-
+        if user_id is not None or document_id is not None:
             conditions = []
 
             if user_id is not None:
                 conditions.append(
                     FieldCondition(
                         key="user_id",
-                        match=MatchValue(
-                            value=user_id
-                        ),
+                        match=MatchValue(value=user_id),
                     )
                 )
 
@@ -138,15 +141,11 @@ class QdrantService:
                 conditions.append(
                     FieldCondition(
                         key="document_id",
-                        match=MatchValue(
-                            value=document_id
-                        ),
+                        match=MatchValue(value=document_id),
                     )
                 )
 
-            query_filter = Filter(
-                must=conditions
-            )
+            query_filter = Filter(must=conditions)
 
         results = self.client.query_points(
             collection_name=self.collection_name,
@@ -171,9 +170,7 @@ class QdrantService:
                 must=[
                     FieldCondition(
                         key="document_id",
-                        match=MatchValue(
-                            value=document_id
-                        ),
+                        match=MatchValue(value=document_id),
                     )
                 ]
             ),
@@ -191,14 +188,10 @@ class QdrantService:
         in separate Qdrant collections.
         """
 
-        collections = (
-            self.client.get_collections().collections
-        )
+        collections = self.client.get_collections().collections
 
         exists = any(
-            collection.name
-            == self.MEMORY_COLLECTION_NAME
-            for collection in collections
+            collection.name == self.MEMORY_COLLECTION_NAME for collection in collections
         )
 
         if not exists:
@@ -215,14 +208,10 @@ class QdrantService:
         Check whether the memory collection exists.
         """
 
-        collections = (
-            self.client.get_collections().collections
-        )
+        collections = self.client.get_collections().collections
 
         return any(
-            collection.name
-            == self.MEMORY_COLLECTION_NAME
-            for collection in collections
+            collection.name == self.MEMORY_COLLECTION_NAME for collection in collections
         )
 
     # =========================================================
@@ -262,7 +251,6 @@ class QdrantService:
     # MEMORY SEARCH
     # =========================================================
 
-    
     def search_memories(
         self,
         query_vector: list[float],
@@ -277,9 +265,7 @@ class QdrantService:
         conditions = [
             FieldCondition(
                 key="user_id",
-                match=MatchValue(
-                    value=user_id
-                ),
+                match=MatchValue(value=user_id),
             )
         ]
 
@@ -287,19 +273,12 @@ class QdrantService:
         # approved by PostgreSQL.
 
         if allowed_memory_ids is not None:
-
             if not allowed_memory_ids:
                 return []
 
-            conditions.append(
-                HasIdCondition(
-                    has_id=allowed_memory_ids
-                )
-            )
+            conditions.append(HasIdCondition(has_id=allowed_memory_ids))
 
-        query_filter = Filter(
-            must=conditions
-        )
+        query_filter = Filter(must=conditions)
 
         results = self.client.query_points(
             collection_name=self.MEMORY_COLLECTION_NAME,
@@ -312,7 +291,6 @@ class QdrantService:
         memories = []
 
         for point in results.points:
-
             payload = point.payload or {}
 
             memories.append(
@@ -341,9 +319,7 @@ class QdrantService:
 
         self.client.delete(
             collection_name=self.MEMORY_COLLECTION_NAME,
-            points_selector=[
-                memory_id
-            ],
+            points_selector=[memory_id],
         )
 
     # =========================================================

@@ -67,6 +67,15 @@ class QuizTool(AgentTool):
                     LLMService().generate, prompt, schema=QUIZ.json_schema()
                 )
                 quiz = [q.model_dump() for q in QUIZ.validate_python(json.loads(raw))]
+            if method == "practice":
+                # Retain the matching evidence once per passage.
+                selected = {}
+                for q in quiz:
+                    for chunk in chunks:
+                        if q["explanation"] in " ".join(chunk["content"].split()):
+                            selected[chunk["chunk_id"]] = chunk
+                            break
+                chunks = list(selected.values())
             context.metadata["chunks"] = chunks
             return ToolResult(
                 self.name,

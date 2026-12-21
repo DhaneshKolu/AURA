@@ -1,0 +1,263 @@
+.desk.working {
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: linear-gradient(140deg, var(--wash), var(--panel) 48%);
+  padding: 16px clamp(12px, 3%, 36px) 20px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 124px);
+  min-height: 510px;
+  box-shadow: 0 24px 80px #08061c14;
+}
+.desk.working header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.desk .stream {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  padding: 15px max(5px, calc(50% - 370px));
+  overflow-wrap: anywhere;
+}
+.desk .outgoing {
+  background: var(--tint);
+  border: 1px solid #967bfa45;
+  border-radius: 18px 18px 3px 18px;
+  width: fit-content;
+  max-width: 88%;
+  margin: 8px 0 22px auto;
+  padding: 12px 17px;
+  white-space: pre-wrap;
+}
+.desk .outgoing small {
+  display: block;
+  color: var(--accent);
+  margin-bottom: 5px;
+}
+.desk .byline,
+.deskTag,
+.attachment,
+.deskWait {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 13px;
+}
+.desk .byline button,
+.desk .byline small,
+.desk details {
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 500;
+}
+.desk .byline button {
+  margin-left: auto;
+}
+.desk .reply {
+  margin: 0 0 26px;
+  line-height: 1.7;
+  font-size: 15px;
+}
+.desk .proseAnswer {
+  white-space: pre-wrap;
+  margin: 10px 0 14px;
+}
+.desk details {
+  padding-top: 7px;
+}
+.desk summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.desk blockquote {
+  border-left: 2px solid var(--accent);
+  padding: 0 12px;
+  margin: 12px 0;
+}
+.desk blockquote strong {
+  display: block;
+  color: var(--ink);
+}
+.desk .composer {
+  width: 100%;
+  margin-top: 16px;
+}
+.desk .composer button {
+  flex-shrink: 0;
+}
+.desk.working .composer,
+.desk.working .suggest,
+.desk.working .deskStatus {
+  max-width: 760px;
+  width: 100%;
+  margin-inline: auto;
+}
+.desk.working .composer {
+  margin-top: 6px;
+  padding: 12px 16px;
+}
+.desk.working .composer textarea {
+  height: 38px;
+}
+.desk.working .suggest {
+  justify-content: center;
+}
+.desk .composer select {
+  margin-left: 4px;
+  max-width: 55%;
+  min-width: 0;
+  cursor: pointer;
+  color: var(--soft);
+  font-size: 12px;
+  padding: 6px 8px;
+  background: var(--wash);
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  text-overflow: ellipsis;
+}
+.desk .composer .send {
+  justify-content: center;
+  border-radius: 50%;
+}
+.desk button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.desk [role="alert"] {
+  color: var(--ink);
+  padding: 7px 10px;
+  border-left: 2px solid #fb846c;
+}
+.deskStatus {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.attachment,
+.deskWait {
+  margin-top: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.attachment b {
+  max-width: 45%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.attachment button {
+  padding: 6px;
+}
+.schedule label {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 14px;
+  gap: 10px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 6px 0;
+  background: var(--chrome);
+  font-size: 14px;
+}
+.schedule input {
+  margin-top: 5px;
+  accent-color: #926bf7;
+}
+.schedule input:checked + span {
+  text-decoration: line-through;
+  color: var(--soft);
+}
+.schedule p:first-child {
+  font-size: 21px;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  margin-top: 10px;
+}
+.schedule p:not(:first-child) {
+  font-size: 13px;
+  color: var(--soft);
+  margin: 6px 0;
+}
+@media (max-width: 767px) {
+  .desk.working {
+    height: calc(100dvh - 98px);
+    padding: 10px;
+    border-radius: 18px;
+  }
+  .desk.working .composer {
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .desk .composer textarea {
+    font-size: 16px;
+  }
+  .desk.working header {
+    padding-bottom: 8px;
+  }
+  .desk.working .suggest {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .desk.working .suggest button {
+    flex: none;
+  }
+  .desk .composer select {
+    max-width: 45%;
+  }
+  .desk .reply {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="on"] .desk .reply,
+  :root[data-motion="on"] .outgoing {
+    animation: deskReveal 0.25s ease-out;
+  }
+  @keyframes deskReveal {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+@media (max-width: 520px) {
+  .desk .attachment {
+    gap: 5px;
+    font-size: 11px;
+  }
+  .desk .attachment b {
+    max-width: 34%;
+  }
+  .desk .attachment button:last-child {
+    margin-left: auto;
+  }
+}
+.desk .deck details {
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 8px 0;
+  padding: 14px;
+  font-size: 14px;
+}
+.desk .deck summary {
+  color: var(--ink);
+  font-weight: 650;
+  width: 100%;
+}
+.desk .deck details p {
+  margin-top: 10px;
+  color: var(--accent);
+}

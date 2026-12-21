@@ -1,46 +1,31 @@
-import Practice from "../components/ui/Practice";
+import StudyDesk from "../components/ui/StudyDesk";
 import { useCallback, useEffect, useState, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
-  ArrowUp,
   ArrowUpRight,
-  Paperclip,
   Brain,
   Files,
   MessagesSquare,
-  LoaderCircle,
   RotateCw,
   Activity,
   SlidersHorizontal,
   ArrowRight,
   Layers,
-  BookOpen,
-  CopyCheck,
 } from "lucide-react";
 import PageShell from "../components/ui/PageShell";
-import OrbitArt from "../components/ui/OrbitArt";
 import { thread } from "../components/layout/navigation";
 import { useAuth } from "../context/AuthContext";
-import { runAgent } from "../api/agent";
 import { retrievalDepth } from "../api/chat";
-import { uploadDocument } from "../api/documents";
 import api from "../api/client";
 
 export default function Dashboard() {
-  const { user } = useAuth(),
-    go = useNavigate(),
-    file = useRef(),
-    prompt = useRef();
+  const { user } = useAuth();
   const [data, setData] = useState(null),
     [offline, setOffline] = useState(false),
     [stamp, setStamp] = useState(null);
   const [tab, setTab] = useState("recent"),
     [days, setDays] = useState(7),
     [detail, setDetail] = useState(false);
-  const [question, setQuestion] = useState(""),
-    [busy, setBusy] = useState(""),
-    [error, setError] = useState("");
-  const [quiz, setQuiz] = useState(null);
   const request = useRef();
   const refresh = useCallback(async () => {
     if (document.hidden) return;
@@ -71,47 +56,6 @@ export default function Dashboard() {
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [refresh]);
-  async function ask() {
-    if (busy || !question.trim()) return;
-    setBusy(/quiz|test me|mcq/i.test(question) ? "Building quiz" : "Thinking");
-    setError("");
-    try {
-      const result = await runAgent({ question: question.trim() });
-      if (result.quiz?.length) {
-        setQuiz(result.quiz);
-        setQuestion("");
-        void refresh();
-        requestAnimationFrame(() => document.querySelector(".quizBoard")?.scrollIntoView({block:"nearest"}));
-        return;
-      }
-      go("/app/agent?conversation=" + result.conversation_id);
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          "Couldn’t get a response. Check the API and Ollama, then retry.",
-      );
-    } finally {
-      setBusy("");
-    }
-  }
-  async function upload(e) {
-    const selected = e.target.files[0];
-    if (!selected) return;
-    e.target.value = "";
-    setError("");
-    setBusy("Uploading");
-    try {
-      await uploadDocument(selected);
-      setTab("files");
-      await refresh();
-    } catch {
-      setError(
-        "Upload failed. Choose a PDF, DOCX, TXT or Markdown file under 10 MB.",
-      );
-    } finally {
-      setBusy("");
-    }
-  }
   const name = user.email.split(/[.@_+-]/)[0].replace(/\d+$/, "");
   const first =
     name && name.length <= 16 && !/\d/.test(name)
@@ -127,8 +71,7 @@ export default function Dashboard() {
   return (
     <PageShell>
       <div className="studio">
-        <section className="welcome">
-          <OrbitArt />
+        <StudyDesk first={first} onChange={refresh}>
           <div className="sync">
             <i className={offline || !stamp ? "waiting" : ""} />
             {offline
@@ -140,81 +83,7 @@ export default function Dashboard() {
               <RotateCw size={13} />
             </button>
           </div>
-          <h1>
-            Hello, <em>{first}.</em>
-          </h1>
-          <p>What would you like to explore?</p>
-          <div className="composer">
-            <textarea
-              ref={prompt}
-              aria-label="Ask AURA"
-              placeholder="Ask about your files, memories or goals…"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={(e) => {
-                if (
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing
-                ) {
-                  e.preventDefault();
-                  ask();
-                }
-              }}
-            />
-            <div>
-              <input
-                hidden
-                type="file"
-                ref={file}
-                onChange={upload}
-                accept=".pdf,.docx,.txt,.md"
-              />
-              <button disabled={!!busy} onClick={() => file.current.click()}>
-                <Paperclip size={16} />
-                Upload file
-              </button>
-              <span role="status">{busy && busy + "…"}</span>
-              <button
-                className="send"
-                aria-label="Send question"
-                onClick={ask}
-                disabled={!!busy || !question.trim()}
-              >
-                {busy ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <ArrowUp size={19} />
-                )}
-              </button>
-            </div>
-          </div>
-          {error && <p role="alert">{error}</p>}
-          <div className="suggest">
-            {[
-              [BookOpen, "Summarize", "Summarize my documents."],
-              [CopyCheck, "Quiz me", "Quiz me on my uploaded documents."],
-              [Brain, "Recall goals", "What are my goals?"],
-            ].map(([Icon, label, text]) => (
-              <button
-                key={label}
-                onClick={() => {
-                  setQuestion(text);
-                  prompt.current.focus();
-                }}
-              >
-                <Icon size={15} />
-                {label}
-              </button>
-            ))}
-          </div>
-        </section>
-        {quiz && (
-          <section className="quizBoard">
-            <button onClick={() => setQuiz(null)}>Close practice</button>
-            <Practice key={JSON.stringify(quiz)} questions={quiz} />
-          </section>
-        )}
+        </StudyDesk>
         <div className="numbers">
           {[
             [Files, "Documents", "documents", "/app/documents"],

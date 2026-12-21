@@ -8,7 +8,6 @@ import ProtectedRoute from "./ProtectedRoute";
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Documents = lazy(() => import("../pages/Documents"));
 const DocumentDetails = lazy(() => import("../pages/DocumentDetails"));
-const Chat = lazy(() => import("../pages/Chat"));
 const Memories = lazy(() => import("../pages/Memories"));
 const Agent = lazy(() => import("../pages/Agent"));
 const History = lazy(() => import("../pages/History"));
@@ -26,11 +25,11 @@ export default function AppRoutes() {
           <Route path="/app" element={<Dashboard />} />
           <Route path="/app/documents" element={<Documents />} />
           <Route path="/app/documents/:documentId" element={<DocumentDetails />} />
-          <Route path="/app/documents/:documentId/chat" element={<Chat />} />
+          <Route path="/app/documents/:documentId/chat" element={<Agent key={location.pathname} />} />
           <Route path="/app/history" element={<History />} />
           <Route path="/app/memories" element={<Memories />} />
           <Route path="/app/settings" element={<Settings />} />
-          <Route path="/app/agent" element={<Agent key={location.key} />} />
+          <Route path="/app/agent" element={<Agent key={location.pathname} />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

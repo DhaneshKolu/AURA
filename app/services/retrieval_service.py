@@ -1,9 +1,9 @@
 from functools import cached_property
 
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 
-from app.models.document import Document
+from app.models.document import Document, DocumentStatus
 from app.models.document_chunk import DocumentChunk
 
 from app.services.embedding_service import EmbeddingService
@@ -26,7 +26,7 @@ class RetrievalService:
 
     @cached_property
     def qdrant_service(self):
-        service=QdrantService()
+        service = QdrantService()
         service.create_collection()
         return service
 
@@ -44,32 +44,23 @@ class RetrievalService:
         """
 
         with profile("retrieval.semantic_search_total"):
-
             # ------------------------------------------
             # 1. Convert query into embedding
             # ------------------------------------------
 
             with profile("retrieval.query_embedding"):
-
-                query_vector = (
-                    self.embedding_service.embed_text(
-                        query
-                    )
-                )
+                query_vector = self.embedding_service.embed_text(query)
 
             # ------------------------------------------
             # 2. Search Qdrant
             # ------------------------------------------
 
             with profile("retrieval.qdrant_search"):
-
-                qdrant_results = (
-                    self.qdrant_service.search(
-                        query_vector=query_vector,
-                        limit=top_k,
-                        user_id=user_id,
-                        document_id=document_id,
-                    )
+                qdrant_results = self.qdrant_service.search(
+                    query_vector=query_vector,
+                    limit=top_k,
+                    user_id=user_id,
+                    document_id=document_id,
                 )
 
             results = []
@@ -79,16 +70,12 @@ class RetrievalService:
             # ------------------------------------------
 
             with profile("retrieval.process_results"):
-
                 for result in qdrant_results:
-
                     # Ignore semantically weak matches
                     if result.score < self.MIN_RELEVANCE_SCORE:
                         continue
 
-                    chunk_id = result.payload.get(
-                        "chunk_id"
-                    )
+                    chunk_id = result.payload.get("chunk_id")
 
                     if chunk_id is None:
                         continue
@@ -98,12 +85,15 @@ class RetrievalService:
                     # ----------------------------------
 
                     with profile("retrieval.postgres_lookup"):
-
                         chunk = db.scalar(
                             select(DocumentChunk)
                             .join(Document)
                             .where(
                                 DocumentChunk.id == chunk_id,
+                                Document.status == DocumentStatus.COMPLETED,
+                                Document.id == document_id
+                                if document_id is not None
+                                else True,
                                 Document.user_id == user_id,
                             )
                         )
@@ -116,7 +106,6 @@ class RetrievalService:
                     # ----------------------------------
 
                     with profile("retrieval.result_construction"):
-
                         results.append(
                             {
                                 "document_id": chunk.document_id,
@@ -129,8 +118,7 @@ class RetrievalService:
                         )
 
             logger.info(
-                "[RETRIEVAL] mode=semantic | "
-                "top_k=%s | returned_chunks=%s",
+                "[RETRIEVAL] mode=semantic | top_k=%s | returned_chunks=%s",
                 top_k,
                 len(results),
             )
@@ -146,75 +134,50 @@ class RetrievalService:
         db: Session,
         user_id: int,
         document_id: int | None = None,
-        limit: int = 50,
+        limit: int = 32,
     ):
-        """
-        Retrieve document chunks belonging to
-        the authenticated user.
-
-        Used for general document operations
-        such as summarization, quizzes and flashcards.
-        """
-
-        with profile("retrieval.general_search_total"):
-
-            # ------------------------------------------
-            # 1. Build PostgreSQL query
-            # ------------------------------------------
-
-            query = (
-                select(DocumentChunk)
-                .join(Document)
-                .where(
-                    Document.user_id == user_id,
-                )
-                .order_by(
-                    DocumentChunk.document_id,
-                    DocumentChunk.chunk_index,
-                )
-                .limit(limit)
+        """Evenly sample ordered IDs first, fetching text only for chosen passages."""
+        order = (DocumentChunk.document_id, DocumentChunk.chunk_index, DocumentChunk.id)
+        ranked = (
+            select(
+                DocumentChunk.id,
+                func.row_number().over(order_by=order).label("pos"),
+                func.count().over().label("total"),
             )
-
-            if document_id is not None:
-
-                query = query.where(
-                    DocumentChunk.document_id == document_id
-                )
-
-            # ------------------------------------------
-            # 2. Execute query
-            # ------------------------------------------
-
-            with profile("retrieval.general_postgres_lookup"):
-
-                chunks = db.scalars(query).all()
-
-            results = []
-
-            # ------------------------------------------
-            # 3. Construct results
-            # ------------------------------------------
-
-            with profile("retrieval.general_result_construction"):
-
-                for chunk in chunks:
-
-                    results.append(
-                        {
-                            "document_id": chunk.document_id,
-                            "chunk_id": chunk.id,
-                            "chunk_index": chunk.chunk_index,
-                            "score": None,
-                            "filename": chunk.document.filename,
-                            "content": chunk.content,
-                        }
-                    )
-
-            logger.info(
-                "[RETRIEVAL] mode=general | "
-                "limit=%s | returned_chunks=%s",
-                limit,
-                len(results),
+            .join(Document)
+            .where(
+                Document.user_id == user_id,
+                Document.status.in_(
+                    [DocumentStatus.COMPLETED, DocumentStatus.PROCESSING]
+                ),
             )
-
-        return results
+        )
+        if document_id is not None:
+            ranked = ranked.where(Document.id == document_id)
+        ranks = ranked.subquery()
+        # Include both endpoints. PostgreSQL and SQLite divide integral
+        # operands with truncation. Keep the first ID in each new bucket.
+        n = ranks.c.total - 1
+        pos = ranks.c.pos - 1
+        width = func.nullif(n, 0)
+        slots = max(2, limit) - 1
+        boundary = (pos * slots).op("/")(width) > ((pos - 1) * slots).op("/")(width)
+        query = (
+            select(DocumentChunk, Document.filename)
+            .join(Document, DocumentChunk.document_id == Document.id)
+            .join(ranks, DocumentChunk.id == ranks.c.id)
+            .where((pos == 0) | boundary)
+            .order_by(ranks.c.pos)
+            .limit(limit)
+        )
+        return [
+            dict(
+                document_id=row.document_id,
+                chunk_id=row.id,
+                chunk_index=row.chunk_index,
+                score=None,
+                filename=name,
+                content=row.content,
+            )
+            for row, name in db.execute(query)
+        ]

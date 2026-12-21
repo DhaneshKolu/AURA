@@ -1,3 +1,4 @@
+import asyncio
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.llm_service import LLMService
@@ -33,7 +34,7 @@ class GenerationTool(AgentTool):
                     error="Generation prompt is missing.",
                 )
 
-            answer = llm_service.generate(prompt)
+            answer = await asyncio.to_thread(llm_service.generate, prompt)
 
             return ToolResult(
                 tool_name=self.name,

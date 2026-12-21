@@ -1,3 +1,4 @@
+import re
 from app.services.quiz_practice import quick_request
 from app.agent.schemas import AgentPlan, PlanStep
 from app.services.memory_intent import MemoryIntentService
@@ -11,7 +12,12 @@ class AgentPlanner:
 
     def plan(self, query: str) -> AgentPlan:
 
-        query_lower = query.lower()
+        query_lower = " ".join(query.lower().split())
+        if re.match(
+            r"^(?:(?:can|could|would) you )?(?:please )?(?:(?:create|make|design|build|give|generate|prepare|suggest|draft) (?:me )?(?:a |an |my )?(?:\d+[ -]day )?)?(?:study|revision|learning) (?:plan|schedule)\b",
+            query_lower,
+        ):
+            return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
 
         # --------------------------------
         # Detect general document request
@@ -43,9 +49,7 @@ class AgentPlanner:
                 "test me",
             ]
         ):
-
             if general_document_request or quick_request(query):
-
                 return AgentPlan(
                     steps=[
                         PlanStep(
@@ -54,20 +58,14 @@ class AgentPlanner:
                                 "retrieval_mode": "general",
                             },
                         ),
-                        PlanStep(
-                            tool_name="quiz"
-                        ),
+                        PlanStep(tool_name="quiz"),
                     ]
                 )
 
             return AgentPlan(
                 steps=[
-                    PlanStep(
-                        tool_name="document_search"
-                    ),
-                    PlanStep(
-                        tool_name="quiz"
-                    ),
+                    PlanStep(tool_name="document_search"),
+                    PlanStep(tool_name="quiz"),
                 ]
             )
 
@@ -82,9 +80,12 @@ class AgentPlanner:
                 "flash cards",
             ]
         ):
-
-            if general_document_request:
-
+            if general_document_request or query_lower.rstrip(".!?") in {
+                "flashcards",
+                "flash cards",
+                "make flashcards",
+                "create flashcards",
+            }:
                 return AgentPlan(
                     steps=[
                         PlanStep(
@@ -93,20 +94,14 @@ class AgentPlanner:
                                 "retrieval_mode": "general",
                             },
                         ),
-                        PlanStep(
-                            tool_name="flashcards"
-                        ),
+                        PlanStep(tool_name="flashcards"),
                     ]
                 )
 
             return AgentPlan(
                 steps=[
-                    PlanStep(
-                        tool_name="document_search"
-                    ),
-                    PlanStep(
-                        tool_name="flashcards"
-                    ),
+                    PlanStep(tool_name="document_search"),
+                    PlanStep(tool_name="flashcards"),
                 ]
             )
 
@@ -122,9 +117,10 @@ class AgentPlanner:
                 "summarise",
             ]
         ):
-
-            if general_document_request:
-
+            if general_document_request or re.fullmatch(
+                r"(?:please )?(?:(?:give|write|make|create)(?: me)? (?:a )?)?(?:(?:ai|quick|detailed|short) )?(?:summary|summarize|summarise)(?: (?:it|this|everything|my document|my file|my uploaded document))?[.!?]*",
+                query_lower,
+            ):
                 return AgentPlan(
                     steps=[
                         PlanStep(
@@ -133,20 +129,14 @@ class AgentPlanner:
                                 "retrieval_mode": "general",
                             },
                         ),
-                        PlanStep(
-                            tool_name="summarize"
-                        ),
+                        PlanStep(tool_name="summarize"),
                     ]
                 )
 
             return AgentPlan(
                 steps=[
-                    PlanStep(
-                        tool_name="document_search"
-                    ),
-                    PlanStep(
-                        tool_name="summarize"
-                    ),
+                    PlanStep(tool_name="document_search"),
+                    PlanStep(tool_name="summarize"),
                 ]
             )
 
@@ -161,15 +151,10 @@ class AgentPlanner:
             or "where do i live" in query_lower
             or "what is my name" in query_lower
         ):
-
             return AgentPlan(
                 steps=[
-                    PlanStep(
-                        tool_name="memory_search"
-                    ),
-                    PlanStep(
-                        tool_name="generate"
-                    ),
+                    PlanStep(tool_name="memory_search"),
+                    PlanStep(tool_name="generate"),
                 ]
             )
         # --------------------------------
@@ -178,11 +163,7 @@ class AgentPlanner:
 
         return AgentPlan(
             steps=[
-                PlanStep(
-                    tool_name="document_search"
-                ),
-                PlanStep(
-                    tool_name="generate"
-                ),
+                PlanStep(tool_name="document_search"),
+                PlanStep(tool_name="generate"),
             ]
         )

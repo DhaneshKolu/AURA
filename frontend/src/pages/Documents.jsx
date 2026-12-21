@@ -1338,7 +1338,7 @@ function Documents() {
                   >
                     {documentToDelete.filename}
                   </span>{" "}
-                  from your knowledge base.
+                  from your knowledge base and delete chats currently linked to it. To keep a chat, select All files and send a message there first.
                 </p>
               </div>
             </div>

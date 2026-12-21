@@ -1,4 +1,3 @@
-
 import json
 from urllib.error import URLError
 from urllib.request import Request, urlopen
@@ -22,7 +21,10 @@ class LLMService:
         self,
         prompt: str,
         json_mode: bool = False,
-        *, schema: dict | None = None,
+        *,
+        schema: dict | None = None,
+        max_tokens: int | None = None,
+        timeout: int = 120,
     ) -> str:
 
         payload = {
@@ -32,9 +34,11 @@ class LLMService:
             "keep_alive": "30m",
         }
 
+        if max_tokens is not None:
+            payload["options"] = {"num_predict": max_tokens}
         if schema is not None:
-            payload["format"]=schema
-            payload["options"]={"temperature":0,"num_predict":768}
+            payload["format"] = schema
+            payload["options"] = {"temperature": 0, "num_predict": 768}
         elif json_mode:
             payload["format"] = "json"
             payload["options"] = {
@@ -53,42 +57,24 @@ class LLMService:
 
         try:
             with profile("llm.generate"):
-                with urlopen(
-                    request, timeout=120
-                ) as response:
-                    data = json.loads(
-                        response.read().decode("utf-8")
-                    )
+                with urlopen(request, timeout=timeout) as response:
+                    data = json.loads(response.read().decode("utf-8"))
 
         except URLError as exc:
-            raise RuntimeError(
-                "Could not connect to Ollama."
-            ) from exc
+            raise RuntimeError("Could not connect to Ollama.") from exc
 
         # Ollama inference metrics
-        total_duration = data.get(
-            "total_duration", 0
-        ) or 0
+        total_duration = data.get("total_duration", 0) or 0
 
-        load_duration = data.get(
-            "load_duration", 0
-        ) or 0
+        load_duration = data.get("load_duration", 0) or 0
 
-        prompt_eval_duration = data.get(
-            "prompt_eval_duration", 0
-        ) or 0
+        prompt_eval_duration = data.get("prompt_eval_duration", 0) or 0
 
-        eval_duration = data.get(
-            "eval_duration", 0
-        ) or 0
+        eval_duration = data.get("eval_duration", 0) or 0
 
-        prompt_tokens = data.get(
-            "prompt_eval_count", 0
-        ) or 0
+        prompt_tokens = data.get("prompt_eval_count", 0) or 0
 
-        generated_tokens = data.get(
-            "eval_count", 0
-        ) or 0
+        generated_tokens = data.get("eval_count", 0) or 0
 
         self.last_usage = {
             "prompt_tokens": data.get("prompt_eval_count"),
@@ -96,9 +82,7 @@ class LLMService:
         }
 
         tokens_per_second = (
-            generated_tokens * 1e9 / eval_duration
-            if eval_duration > 0
-            else 0
+            generated_tokens * 1e9 / eval_duration if eval_duration > 0 else 0
         )
 
         logger.info(
@@ -120,8 +104,6 @@ class LLMService:
         answer = data.get("response")
 
         if not answer:
-            raise RuntimeError(
-                "Ollama returned an empty response."
-            )
+            raise RuntimeError("Ollama returned an empty response.")
 
         return answer.strip()

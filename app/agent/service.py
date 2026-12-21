@@ -1,3 +1,4 @@
+from app.agent.tools.study_plan import StudyPlanTool
 from sqlalchemy.orm import Session
 
 from app.agent.executor import AgentExecutor
@@ -25,30 +26,19 @@ class AgentService:
         # ---------------------------------------------------------
 
         self.registry = ToolRegistry()
+        self.registry.register(StudyPlanTool())
 
-        self.registry.register(
-            DocumentSearchTool()
-        )
+        self.registry.register(DocumentSearchTool())
 
-        self.registry.register(
-            MemorySearchTool()
-        )
+        self.registry.register(MemorySearchTool())
 
-        self.registry.register(
-            GenerationTool()
-        )
+        self.registry.register(GenerationTool())
 
-        self.registry.register(
-            SummarizationTool()
-        )
+        self.registry.register(SummarizationTool())
 
-        self.registry.register(
-            FlashcardTool()
-        )
+        self.registry.register(FlashcardTool())
 
-        self.registry.register(
-            QuizTool()
-        )
+        self.registry.register(QuizTool())
 
         # ---------------------------------------------------------
         # PLANNER
@@ -60,9 +50,7 @@ class AgentService:
         # EXECUTOR
         # ---------------------------------------------------------
 
-        self.executor = AgentExecutor(
-            self.registry
-        )
+        self.executor = AgentExecutor(self.registry)
 
     async def run(
         self,
@@ -80,9 +68,7 @@ class AgentService:
         # 1. CREATE PLAN
         # =========================================================
 
-        plan = self.planner.plan(
-            query
-        )
+        plan = self.planner.plan(query)
 
         # =========================================================
         # 2. CREATE TOOL CONTEXT

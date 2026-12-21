@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 export const pages = [
   ["Workspace", "/app", LayoutGrid],
-  ["Agent", "/app/agent", MessagesSquare],
+  ["Study desk", "/app/agent", MessagesSquare],
   ["Documents", "/app/documents", Files],
   ["Memories", "/app/memories", Brain],
   ["History", "/app/history", History],

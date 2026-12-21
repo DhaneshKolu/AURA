@@ -17,6 +17,7 @@ from app.auth.dependencies import get_current_user
 from app.database.session import get_db
 from app.models.document import Document, DocumentStatus
 from app.models.user import User
+from app.models.document_chunk import DocumentChunk
 from app.schemas.document import DocumentResponse
 from app.services.document_validator import validate_document
 from app.workers.tasks import process_document
@@ -65,33 +66,27 @@ async def upload_document(
 
     # Validate
     try:
-
         extension = validate_document(
             file.filename,
             file_size,
         )
 
     except ValueError as exc:
-
         raise HTTPException(
             status_code=400,
             detail=str(exc),
         )
 
     # Generate safe storage name
-    stored_filename = (
-        f"{uuid.uuid4().hex}{extension}"
-    )
+    stored_filename = f"{uuid.uuid4().hex}{extension}"
 
     file_path = STORAGE_DIR / stored_filename
 
     # Save physical file
     try:
-
         file_path.write_bytes(contents)
 
     except OSError as exc:
-
         raise HTTPException(
             status_code=500,
             detail="Could not save uploaded file.",
@@ -117,6 +112,7 @@ async def upload_document(
 
     return document
 
+
 @router.post(
     "/search",
     response_model=SemanticSearchResponse,
@@ -136,11 +132,9 @@ def semantic_search(
     )
 
     return SemanticSearchResponse(
-        results=[
-            SemanticSearchResult(**result)
-            for result in results
-        ]
+        results=[SemanticSearchResult(**result) for result in results]
     )
+
 
 @router.get(
     "",
@@ -153,12 +147,8 @@ def list_documents(
 
     documents = db.scalars(
         select(Document)
-        .where(
-            Document.user_id == current_user.id
-        )
-        .order_by(
-            Document.created_at.desc()
-        )
+        .where(Document.user_id == current_user.id)
+        .order_by(Document.created_at.desc())
     ).all()
 
     return documents
@@ -187,6 +177,15 @@ def get_document(
             detail="Document not found.",
         )
 
+    document.text_ready = document.status == DocumentStatus.COMPLETED or (
+        document.status == DocumentStatus.PROCESSING
+        and db.scalar(
+            select(DocumentChunk.id)
+            .where(DocumentChunk.document_id == document.id)
+            .limit(1)
+        )
+        is not None
+    )
     return document
 
 

@@ -1,3 +1,4 @@
+import asyncio
 from sqlalchemy.orm import Session
 
 from app.agent.base import AgentTool
@@ -23,6 +24,9 @@ class DocumentSearchTool(AgentTool):
         context: ToolContext,
     ) -> ToolResult:
 
+        return await asyncio.to_thread(self._search, context)
+
+    def _search(self, context):
         try:
             db: Session = context.metadata["db"]
 

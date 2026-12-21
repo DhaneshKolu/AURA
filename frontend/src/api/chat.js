@@ -7,16 +7,21 @@ export function retrievalDepth() {
 
 export async function sendChatMessage({
   question,
+  signal,
   conversationId = null,
   documentId = null,
   topK = retrievalDepth(),
 }) {
-  const response = await api.post("/chat", {
-    question,
-    conversation_id: conversationId,
-    document_id: documentId,
-    top_k: topK,
-  });
+  const response = await api.post(
+    "/chat",
+    {
+      question,
+      conversation_id: conversationId,
+      document_id: documentId,
+      top_k: topK,
+    },
+    { signal, timeout: 135000 },
+  );
 
   return response.data;
 }

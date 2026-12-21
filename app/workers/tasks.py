@@ -30,7 +30,6 @@ def process_document(document_id: int) -> None:
     db = SessionLocal()
 
     try:
-
         document = db.get(
             Document,
             document_id,
@@ -44,10 +43,6 @@ def process_document(document_id: int) -> None:
 
         db.commit()
 
-        embedding_service = EmbeddingService()
-        qdrant_service = QdrantService()
-        qdrant_service.create_collection()
-
         # 1. Extract
         raw_text = extract_text(
             document.file_path,
@@ -58,57 +53,44 @@ def process_document(document_id: int) -> None:
         cleaned_text = clean_text(raw_text)
 
         if not cleaned_text:
-            raise ValueError(
-                "No readable text found in document."
-            )
+            raise ValueError("No readable text found in document.")
 
         # 3. Chunk
         chunks = chunk_text(cleaned_text)
 
         if not chunks:
-            raise ValueError(
-                "Document produced no text chunks."
-            )
-
-        # Remove existing vectors if task is retried
-        qdrant_service.delete_document_chunks(
-            document.id
-        )
+            raise ValueError("Document produced no text chunks.")
 
         # Remove existing chunks if task is retried
         db.query(DocumentChunk).filter(
             DocumentChunk.document_id == document.id
         ).delete()
 
-        # 4. Save chunks and generate embeddings
-        for index, content in enumerate(chunks):
+        # Publish a complete text snapshot before starting expensive vector work.
+        # Never expose partial text. Search still requires COMPLETED.
+        rows = [
+            DocumentChunk(document_id=document_id, chunk_index=i, content=t)
+            for i, t in enumerate(chunks)
+        ]
+        db.add_all(rows)
+        db.flush()
+        for row in rows:
+            db.expunge(row)
+        db.commit()
+        embedding_service = EmbeddingService()
+        qdrant_service = QdrantService()
+        qdrant_service.create_collection()
 
-            chunk = DocumentChunk(
-                document_id=document.id,
-                chunk_index=index,
-                content=content,
+        # Remove existing vectors if task is retried
+        qdrant_service.delete_document_chunks(document.id)
+
+        batch_size = 32
+        for offset in range(0, len(rows), batch_size):
+            batch = rows[offset : offset + batch_size]
+            vectors = embedding_service.embed_texts(
+                chunks[offset : offset + batch_size]
             )
-
-            db.add(chunk)
-
-            db.flush()
-
-            embedding = embedding_service.embed_text(
-                content
-            )
-
-            qdrant_service.upsert_chunk(
-                chunk_id=chunk.id,
-                embedding=embedding,
-                payload={
-                    "user_id": document.user_id,
-                    "document_id": document.id,
-                    "chunk_id": chunk.id,
-                    "chunk_index": index,
-                    "filename": document.filename,
-                    "content": content,
-                },
-            )
+            qdrant_service.upsert_chunks(document, batch, vectors)
 
         # 5. Mark completed
         document.status = DocumentStatus.COMPLETED
@@ -116,7 +98,6 @@ def process_document(document_id: int) -> None:
         db.commit()
 
     except Exception as exc:
-
         db.rollback()
 
         document = db.get(
@@ -125,7 +106,6 @@ def process_document(document_id: int) -> None:
         )
 
         if document is not None:
-
             document.status = DocumentStatus.FAILED
             document.error_message = str(exc)
 
@@ -135,6 +115,7 @@ def process_document(document_id: int) -> None:
 
     finally:
         db.close()
+
 
 @celery_app.task(name="app.workers.tasks.process_memory")
 def process_memory(
@@ -146,14 +127,12 @@ def process_memory(
     db = SessionLocal()
 
     try:
-
         logger.info(
             "[MEMORY TASK] Started | user_id=%s",
             user_id,
         )
 
         with profile("worker.memory_extraction"):
-
             memory_extractor = MemoryExtractor()
 
             extracted_memory = memory_extractor.extract(
@@ -164,10 +143,7 @@ def process_memory(
             not isinstance(extracted_memory, dict)
             or extracted_memory.get("should_store") is not True
         ):
-
-            logger.info(
-                "[MEMORY TASK] No eligible memory"
-            )
+            logger.info("[MEMORY TASK] No eligible memory")
 
             return {
                 "status": "skipped",
@@ -175,11 +151,9 @@ def process_memory(
             }
 
         with profile("worker.memory_service_init"):
-
             memory_service = MemoryService(db)
 
         with profile("worker.memory_storage"):
-
             memory = memory_service.create_from_extraction(
                 user_id=user_id,
                 extracted_memory=extracted_memory,
@@ -198,17 +172,13 @@ def process_memory(
         }
 
     except Exception:
-
         db.rollback()
 
-        logger.exception(
-            "[MEMORY TASK] Processing failed"
-        )
+        logger.exception("[MEMORY TASK] Processing failed")
 
         raise
 
     finally:
-
         db.close()
 
 
@@ -226,7 +196,9 @@ def schedule_consolidation(memory):
         return
     try:
         if memory.status == "ACTIVE" and memory.memory_type == "SKILL":
-            consolidate_memory.apply_async(args=(memory.user_id, memory.id), retry=False)
+            consolidate_memory.apply_async(
+                args=(memory.user_id, memory.id), retry=False
+            )
     except Exception:
         logger.exception("[CONSOLIDATION] Failed to queue optional maintenance")
 
@@ -242,10 +214,10 @@ def review_skills():
         return
     slot = int(datetime.now(timezone.utc).timestamp() // 21600)
     with SessionLocal() as db:
-        skills = db.query(Memory).filter_by(status="ACTIVE",memory_type="SKILL")
+        skills = db.query(Memory).filter_by(status="ACTIVE", memory_type="SKILL")
         owners = skills.with_entities(Memory.user_id).distinct().all()
         for (owner,) in owners:
-            slots = profile(db,owner)["maintenance_hours"] // 6
+            slots = profile(db, owner)["maintenance_hours"] // 6
             if (slot + owner) % slots:
                 continue
             rows = skills.filter_by(user_id=owner).order_by(Memory.id)

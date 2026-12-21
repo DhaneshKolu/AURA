@@ -24,6 +24,7 @@ class ChatRequest(BaseModel):
         description="Maximum semantic matches or original memories for this request.",
     )
 
+
 class ChatSource(BaseModel):
     document_id: int
     chunk_id: int
@@ -42,6 +43,7 @@ class ExecutionStep(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    flashcards: list[dict] | None = None
     quiz: list[dict] | None = None
     steps: list[ExecutionStep] = Field(default_factory=list)
     conversation_id: int
