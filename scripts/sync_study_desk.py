@@ -67,20 +67,30 @@ def main():
             not git("branch", "--list", BACKUP), "The backup branch already exists."
         )
         paths = git("diff", "--name-only", BUNDLE, SNAPSHOT).splitlines()
-        # Stage only known paths in a disposable index first. Verify all tracked
-        # content, including line-ending conversion, before touching the real one.
+        # Only stage the bundle-to-snapshot paths. The temporary index starts
+        # at the bundle, so unrelated working-tree edits never enter its tree.
         with tempfile.TemporaryDirectory() as folder:
             index = Path(folder) / "index"
             git("read-tree", head, index=index)
             git("add", "--", *paths, index=index)
-            require(
-                git("write-tree", index=index) == TREE,
-                "Your files differ from the full warmup snapshot. No changes made.",
-            )
-            require(
-                not git("diff", "--name-only", index=index),
-                "Unrelated local edits found. No changes made.",
-            )
+            if git("write-tree", index=index) != TREE:
+                changed = git("diff", "--cached", "--name-only", SNAPSHOT, index=index)
+                raise SystemExit(
+                    "Stopped. Files differ from the warmup snapshot:\n" + changed
+                )
+
+            # Git will carry unrelated edits across both switches. Check for
+            # collisions with later commits before changing the real index.
+            incoming = git(
+                "diff", "--no-renames", "--name-only", SNAPSHOT, tip
+            ).splitlines()
+            if incoming:
+                edited = git("diff", "--name-only", "--", *incoming, index=index)
+                untracked = git("ls-files", "--others", "--", *incoming, index=index)
+                conflicts = "\n".join(name for name in (edited, untracked) if name)
+                require(
+                    not conflicts, "Local files overlap incoming changes:\n" + conflicts
+                )
 
         require(git("rev-parse", "HEAD") == head, "Branch moved during verification.")
         git("add", "--", *paths)

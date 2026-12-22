@@ -13,7 +13,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The helper checks for the exact patched files using a temporary Git index. When they match, it retains the original local branch as `phase2/study-desk-before-sync` and connects `phase2/study-desk-quality` to GitHub. It stops for conflicting edits or incomplete snapshots. It leaves local environment files and uploaded documents alone. An already synced checkout needs only `git pull --ff-only` for subsequent updates.
+The helper checks for the exact patched files using a temporary Git index. When they match, it retains the original local branch as `phase2/study-desk-before-sync` and connects `phase2/study-desk-quality` to GitHub. It stops for staged changes, conflicting edits or incomplete snapshots. Unrelated local edits, including benchmark results such as `evaluation/results/allocation.json`, stay unstaged. Untracked files stay local. It leaves local environment files and uploaded documents alone. An already synced checkout needs only `git pull --ff-only` for subsequent updates.
 
 ## Optional background encoder loading
 
