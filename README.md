@@ -8,6 +8,10 @@ AURA answers questions about uploaded documents and personal memories. It keeps 
 
 Use **Ctrl+K** to open recent files, conversations or pages. The dashboard refreshes while visible. Expand **Adaptive recall** to see how current activity changes the working set and context budget. See the [workspace guide](docs/WORKSPACE.md) for controls, allocation experiments, optional maintenance and store checks.
 
+## Updating an existing Study Desk checkout
+
+If you applied the local bundle and all three patches, use the [one-time Windows sync](docs/STUDY_DESK.md#one-time-windows-sync). After that, use `git pull --ff-only` on `phase2/study-desk-quality`. Keep your existing `.env`, virtual environment and database.
+
 ## Quick start on Windows
 
 Use Python 3.12 or 3.13, Node.js 22.12+ or 24, PostgreSQL, Redis, Qdrant, and Ollama. Run the following from the repository root in PowerShell. If you already have a virtual environment or a configured `.env`, keep them.
@@ -68,6 +72,7 @@ Open [AURA](http://localhost:5173) and [API docs](http://127.0.0.1:8000/docs). T
 With the backend environment activated and configured, run these from the repository root.
 
 ```powershell
+python -m pip install -r requirements-test.txt
 python -m unittest discover -s tests
 python -m evaluation.evaluate_adaptive
 python -m evaluation.evaluate_consolidation
@@ -75,7 +80,7 @@ npm --prefix frontend run build
 npm --prefix frontend run lint
 ```
 
-The default test suite uses isolated fixtures. Some tests deliberately log simulated database or model failures. Check the final unittest status. Root-level integration scripts can write to configured services and require their own dedicated test accounts.
+The default test suite uses isolated fixtures. Tests for simulated database and model failures check the expected logs inside the test. Unexpected exceptions remain visible. Root-level integration scripts can write to configured services and require their own dedicated test accounts.
 
 The [adaptive memory guide](docs/ADAPTIVE_MEMORY.md) covers weights, configuration, lifecycle behavior, the PostgreSQL integration suite, and the optional live benchmark. See [consolidation design](docs/MEMORY_CONSOLIDATION.md) for provenance validation and the original ablation results.
 

@@ -2,6 +2,19 @@
 
 Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and run `python -m alembic upgrade head` before starting the updated API. Restart FastAPI and the Celery worker at the same revision and rebuild or refresh the frontend. Migration `f04c70be8012` adds two nullable message columns and a unique request index. Downgrading removes saved practice data and retry identifiers but keeps message text.
 
+## One-time Windows sync
+
+Only for an existing `phase2/study-desk-quality` checkout at `10b6f79` with the UTC, live tuning and encoder warmup changes applied. New clones can switch directly to the GitHub branch. In PowerShell, from the repository root, fetch the branch and review [the sync helper](../scripts/sync_study_desk.py) before running it.
+
+```powershell
+git fetch origin phase2/study-desk-quality:refs/remotes/origin/phase2/study-desk-quality
+if ($LASTEXITCODE -eq 0) {
+    git show origin/phase2/study-desk-quality:scripts/sync_study_desk.py | python -
+}
+```
+
+The helper checks for the exact patched files using a temporary Git index. When they match, it retains the original local branch as `phase2/study-desk-before-sync` and connects `phase2/study-desk-quality` to GitHub. It stops for conflicting edits or incomplete snapshots. It leaves local environment files and uploaded documents alone. An already synced checkout needs only `git pull --ff-only` for subsequent updates.
+
 ## Optional background encoder loading
 
 With MiniLM cached, set `EMBEDDING_WARMUP=true` in the project root `.env` and restart the API and solo Celery worker. Both start their own cache-only load in a background thread. Each process keeps its own model and consumes memory. Leave this off for services that never need vectors. Prefork workers retain on-demand loading. For laptop measurements, use one Uvicorn process without auto-reload and keep both services running.
@@ -51,7 +64,7 @@ The isolated adaptive ranking evaluation used 15 synthetic questions, lexical ve
 
 ## Repeat the measurements
 
-Run from the project root with the backend virtual environment active and the usual development configuration. The API harness needs the FastAPI test client and httpx. The default uses isolated SQLite. Set AURA_TEST_DATABASE_URL only to a disposable PostgreSQL database with schema creation privileges to repeat the PostgreSQL run. Each run creates and removes its own schema.
+Run from the project root with the backend virtual environment active and the usual development configuration. Install the extra test dependency once with `python -m pip install -r requirements-test.txt` for the FastAPI test client. The default uses isolated SQLite. Set AURA_TEST_DATABASE_URL only to a disposable PostgreSQL database with schema creation privileges to repeat the PostgreSQL run. Each run creates and removes its own schema.
 
 ```powershell
 python -m unittest discover -s tests

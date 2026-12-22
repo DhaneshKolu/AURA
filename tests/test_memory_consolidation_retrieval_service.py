@@ -480,7 +480,9 @@ class TestMemoryConsolidationRetrievalService(
         # Current database sources remain valid.
         self.assertTrue(self.validate()["valid"])
 
-        optimized, metadata = self.optimize()
+        with self.assertLogs("app.services.memory_consolidation_retrieval_service", level="WARNING") as logs:
+            optimized, metadata = self.optimize()
+        self.assertIn("Retrieved source snapshot mismatch", logs.output[0])
 
         self.assertEqual(
             optimized,
@@ -504,7 +506,9 @@ class TestMemoryConsolidationRetrievalService(
         # Current database sources remain valid.
         self.assertTrue(self.validate()["valid"])
 
-        optimized, metadata = self.optimize()
+        with self.assertLogs("app.services.memory_consolidation_retrieval_service", level="WARNING") as logs:
+            optimized, metadata = self.optimize()
+        self.assertIn("Retrieved source snapshot mismatch", logs.output[0])
 
         self.assertEqual(
             optimized,
@@ -526,7 +530,9 @@ class TestMemoryConsolidationRetrievalService(
             }
         )
 
-        optimized, metadata = self.optimize()
+        with self.assertLogs("app.services.memory_consolidation_retrieval_service", level="WARNING") as logs:
+            optimized, metadata = self.optimize()
+        self.assertIn("Retrieved source snapshot mismatch", logs.output[0])
 
         self.assertEqual(
             optimized,

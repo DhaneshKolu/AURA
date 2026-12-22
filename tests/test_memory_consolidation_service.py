@@ -522,9 +522,10 @@ class TestMemoryConsolidationService(
             "Database failure"
         )
 
-        with self.assertRaises(RuntimeError):
-
-            self.create()
+        with self.assertLogs("app.services.memory_consolidation_service", level="ERROR") as logs:
+            with self.assertRaisesRegex(RuntimeError, "Database failure"):
+                self.create()
+        self.assertIn("Persistence failed", logs.output[0])
 
         self.db.rollback.assert_called_once()
 
@@ -547,9 +548,10 @@ class TestMemoryConsolidationService(
 
         self.db.add.side_effect = add_record
 
-        with self.assertRaises(RuntimeError):
-
-            self.create()
+        with self.assertLogs("app.services.memory_consolidation_service", level="ERROR") as logs:
+            with self.assertRaisesRegex(RuntimeError, "Provenance failure"):
+                self.create()
+        self.assertIn("Persistence failed", logs.output[0])
 
         self.db.rollback.assert_called_once()
 

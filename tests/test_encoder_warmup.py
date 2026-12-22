@@ -95,7 +95,9 @@ class WarmupTest(unittest.TestCase):
                 EmbeddingService.MODEL_NAME, local_files_only=True
             )
             self.assertEqual(EmbeddingService.status()["state"], "failed")
-            self.assertIs(EmbeddingService().model, model)
+            with self.assertLogs("uvicorn.error", level="WARNING") as logs:
+                self.assertIs(EmbeddingService().model, model)
+            self.assertIn("Cache unavailable", logs.output[0])
             self.assertEqual(EmbeddingService.status()["source"], "online fallback")
 
 

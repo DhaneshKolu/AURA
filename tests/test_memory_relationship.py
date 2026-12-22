@@ -144,12 +144,14 @@ class TestMemoryRelationship(unittest.TestCase):
             "Ollama unavailable"
         )
 
-        result = self.service.classify(
-            "I prefer Java.",
-            "I prefer Python.",
-            "PREFERENCE",
-            "PREFERENCE",
-        )
+        with self.assertLogs("uvicorn.error", level="ERROR") as logs:
+            result = self.service.classify(
+                "I prefer Java.",
+                "I prefer Python.",
+                "PREFERENCE",
+                "PREFERENCE",
+            )
+        self.assertIn("Classification failed", logs.output[0])
 
         self.assertEqual(
             result,

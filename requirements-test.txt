@@ -1,0 +1,2 @@
+# Additional dependency for the Starlette TestClient shipped with this project.
+httpx2==2.18.1

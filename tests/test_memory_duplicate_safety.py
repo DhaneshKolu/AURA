@@ -139,12 +139,14 @@ class TestMemoryDuplicateSafety(unittest.TestCase):
 
         service = MemoryRelationshipService()
 
-        result = service.classify(
-            "I am learning distributed databases.",
-            "I am learning database replication.",
-            "SKILL",
-            "SKILL",
-        )
+        with self.assertLogs("uvicorn.error", level="WARNING") as logs:
+            result = service.classify(
+                "I am learning distributed databases.",
+                "I am learning database replication.",
+                "SKILL",
+                "SKILL",
+            )
+        self.assertIn("Unsupported duplicate prediction blocked", logs.output[0])
 
         self.assertEqual(
             result,

@@ -1,5 +1,4 @@
 import time
-from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -12,6 +11,7 @@ from app.chat.followup import local_turn
 from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
 from app.chat.turns import replay, request_key, study_data
 from app.core.profiler import logger, profile
+from app.database.base import utc_now_naive
 from app.database.session import get_db
 from app.models.conversation import Conversation
 from app.models.document import Document
@@ -164,7 +164,7 @@ async def chat(
             db.add(conversation)
             db.flush()
         conversation.document_id = document_id
-        conversation.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        conversation.updated_at = utc_now_naive()
         # Build response
         # --------------------------------------------------
 
