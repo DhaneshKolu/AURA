@@ -31,7 +31,7 @@ const tour = [
     BookOpen,
     "Practice",
     "Take a study break.",
-    "Turn a document into five questions. Try one here and get feedback as soon as you choose.",
+    "Turn your notes into a quiz. Try one question here and get feedback as soon as you choose.",
   ],
 ];
 const sample = [

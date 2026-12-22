@@ -11,6 +11,7 @@ from app.agent.schemas import ToolResult
 from app.chat.turns import history, review
 from app.models.message import Message
 from app.services.llm_service import LLMService
+from app.services.quiz_practice import practice, practice_request
 from app.services.rule_based_memory_extractor import RuleBasedMemoryExtractor
 
 CONTINUATION = re.compile(
@@ -81,16 +82,43 @@ def personal_statement(question):
     return RuleBasedMemoryExtractor.extract(question) is not None
 
 
+def practice_sources(db, conversation, document_id):
+    """Only the immediately preceding answer can supply 'those' passages."""
+    if not conversation:
+        return []
+    reply = db.scalar(
+        select(Message)
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.id.desc())
+        .limit(1)
+    )
+    if not reply or reply.role != "assistant" or not reply.study_data:
+        return []
+    data = reply.study_data
+    steps = data.get("steps")
+    if (
+        data.get("scope") != document_id
+        or not steps
+        or steps[-1]["tool"] not in {"generate", "summarize", "follow_up"}
+        or not data.get("refs")
+    ):
+        return []
+    sources = next(history(db, conversation.user_id, [reply]))["sources"]
+    if len(sources) != len(data["refs"]):
+        return []
+    return sources
+
+
 async def local_turn(db, conversation, document_id, request):
     """Return None for new topics so the full planner still handles them."""
     start = perf_counter()
     question = request.question
 
-    def answer(tool, text, sources=None, method=None, usage=None):
+    def answer(tool, content, sources=None, method=None, usage=None):
         result = ToolResult(
             tool,
             True,
-            data={"answer": text},
+            data={"answer": content} if isinstance(content, str) else content,
             execution_time_ms=(perf_counter() - start) * 1000,
             metadata={"method": method, **(usage or {})},
         )
@@ -99,6 +127,21 @@ async def local_turn(db, conversation, document_id, request):
     solution = review(db, conversation, document_id, question)
     if solution:
         return answer("review", solution)
+    activity = practice_request(question)
+    if activity and activity.from_answer:
+        sources = practice_sources(db, conversation, document_id)
+        if not sources:
+            return answer(
+                "follow_up",
+                "I need an answer with available sources for these files. Ask a question or summarize the file first.",
+            )
+        items, evidence = practice(sources[: request.top_k], activity)
+        if not items:
+            return answer(
+                "follow_up",
+                "These passages don’t have enough material for that exercise. Try a longer section or use Quiz me to practice across the selected files.",
+            )
+        return answer(activity.tool, {activity.tool: items}, evidence, "practice")
     if personal_statement(question):
         return answer("acknowledge", "Thanks for letting me know.")
     normalized = " ".join(question.split())

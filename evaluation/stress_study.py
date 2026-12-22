@@ -134,26 +134,37 @@ def main():
                 len(counts),
             )
             assert client.get(f"documents/{doc}").json()["status"] == "completed"
+            summaries = []
             for question in [
                 "Summarize my documents.",
                 "quiz me",
                 "Create flashcards from my documents.",
                 "Create a study plan for me",
+                "Quiz me on that",
             ]:
                 times = []
                 suite.generate.reset_mock()
                 suite.generate.return_value = "STUB"
-                for _ in range(10):
+                before = Encoder.calls
+                for i in range(10):
+                    payload = {"question": question, "document_id": doc}
+                    if question == "Quiz me on that":
+                        payload["conversation_id"] = summaries[i]["conversation_id"]
                     start = perf_counter()
-                    response = client.post(
-                        "chat", json=dict(question=question, document_id=doc)
-                    )
+                    response = client.post("chat", json=payload)
                     times.append((perf_counter() - start) * 1000)
                     assert response.status_code == 200, response.text
                     result = response.json()
                     assert not suite.generate.called
+                    assert Encoder.calls == before
                     if question.startswith("Summarize"):
                         assert "packet switching" in result["answer"]
+                        summaries.append(result)
+                    elif question == "Quiz me on that":
+                        assert result["quiz"] and result["sources"]
+                        assert all(
+                            s in summaries[i]["sources"] for s in result["sources"]
+                        )
                     elif "flashcards" in question:
                         assert len(result["flashcards"]) == 5
                     elif question == "quiz me":

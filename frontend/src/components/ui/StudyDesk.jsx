@@ -35,6 +35,8 @@ const actions = [
 const followUps = [
   ["Explain simply", "Explain that more simply"],
   ["Shorten", "Make it shorter"],
+  ["Quiz on this", "Quiz me on that"],
+  ["Cards from this", "Make flashcards from this"],
 ];
 function Answer({ message, onFollowUp }) {
   const [copy, setCopy] = useState("Copy");
@@ -63,12 +65,16 @@ function Answer({ message, onFollowUp }) {
       {message.quiz?.length ? (
         <>
           <Practice questions={message.quiz} />
-          <small>Ask “Explain question 2” to review an answer.</small>
+          <small>
+            Ask “Explain question {message.quiz.length > 1 ? 2 : 1}” to review
+            an answer.
+          </small>
         </>
       ) : message.flashcards?.length ? (
         <div className="deck">
           <p>
-            Try answering before you reveal each card, or ask “Show card 2”.
+            Try answering before you reveal each card, or ask “Show card{" "}
+            {message.flashcards.length > 1 ? 2 : 1}”.
           </p>
           {message.flashcards.map((card, i) => (
             <details key={i}>
@@ -120,7 +126,10 @@ function Answer({ message, onFollowUp }) {
         )}
       {!!message.sources?.length && (
         <details>
-          <summary>{message.sources.length} source passages</summary>
+          <summary>
+            {message.sources.length} source passage
+            {message.sources.length === 1 ? "" : "s"}
+          </summary>
           {message.sources.map((s, i) => (
             <blockquote key={i}>
               <strong>
@@ -303,24 +312,6 @@ export default function StudyDesk({ first, onChange, children }) {
   async function send(question, shortcut = false) {
     const q = question.trim();
     if (disabled || inflight.current || !q || !ready) return;
-    if (
-      indexing &&
-      !followUps.some(
-        ([, prompt]) =>
-          prompt.toLowerCase() === q.toLowerCase().replace(/[.?!]+$/, ""),
-      ) &&
-      !/^(?:please )?(?:explain|show|review|what(?:'s| is) the answer to) (?:quiz )?(?:question|q|flashcard|card)\s*#?\s*\d{1,3}[.?!]*$/i.test(
-        q,
-      ) &&
-      !/^(summari[sz]e(?: my documents)?\.?|summary|create flashcards from my documents\.?|quiz me|create a study plan for me|write a detailed summary of my documents\.?)$/i.test(
-        q,
-      )
-    ) {
-      setError(
-        "Search is indexing. Use Summarize or Quiz me now, or wait to ask a custom question.",
-      );
-      return;
-    }
     const attempt =
       pendingRetry?.question === q
         ? pendingRetry
@@ -597,9 +588,7 @@ export default function StudyDesk({ first, onChange, children }) {
       <div className="suggest">
         {actions.map(([Icon, label, q]) => (
           <button
-            disabled={
-              disabled || !ready || (indexing && label === "Recall goals")
-            }
+            disabled={disabled || !ready}
             key={label}
             onClick={() => send(q, true)}
           >

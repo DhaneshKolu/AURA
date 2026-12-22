@@ -1,7 +1,8 @@
 import re
-from app.services.quiz_practice import quick_request
+
 from app.agent.schemas import AgentPlan, PlanStep
 from app.services.memory_intent import MemoryIntentService
+from app.services.quiz_practice import practice_request
 
 
 class AgentPlanner:
@@ -18,6 +19,18 @@ class AgentPlanner:
             query_lower,
         ):
             return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
+
+        practice = practice_request(query)
+        if practice and not practice.from_answer:
+            return AgentPlan(
+                steps=[
+                    PlanStep(
+                        tool_name="document_search",
+                        metadata={"retrieval_mode": "general"},
+                    ),
+                    PlanStep(tool_name=practice.tool, metadata={"practice": practice}),
+                ]
+            )
 
         # --------------------------------
         # Detect general document request
@@ -49,7 +62,7 @@ class AgentPlanner:
                 "test me",
             ]
         ):
-            if general_document_request or quick_request(query):
+            if general_document_request:
                 return AgentPlan(
                     steps=[
                         PlanStep(
@@ -80,12 +93,7 @@ class AgentPlanner:
                 "flash cards",
             ]
         ):
-            if general_document_request or query_lower.rstrip(".!?") in {
-                "flashcards",
-                "flash cards",
-                "make flashcards",
-                "create flashcards",
-            }:
+            if general_document_request:
                 return AgentPlan(
                     steps=[
                         PlanStep(

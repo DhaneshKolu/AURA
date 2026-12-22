@@ -34,35 +34,10 @@ class FlashcardTool(AgentTool):
                     error="No document content was provided for flashcard generation.",
                 )
 
-            if context.metadata.get(
-                "retrieval_mode"
-            ) == "general" and context.query.casefold().strip().rstrip(".!?") in {
-                "create flashcards from my documents",
-                "flashcards",
-                "make flashcards",
-                "create flashcards",
-                "flash cards",
-            }:
-                items = practice(chunks)
-                if len(items) == 5:
-                    cards = [
-                        dict(question=item["question"], answer=item["explanation"])
-                        for item in items
-                    ]
-                    context.metadata["chunks"] = list(
-                        {
-                            source["chunk_id"]: source
-                            for source in [
-                                next(
-                                    row
-                                    for row in chunks
-                                    if card["answer"]
-                                    in " ".join(row["content"].split())
-                                )
-                                for card in cards
-                            ]
-                        }.values()
-                    )
+            if request := context.metadata.get("practice"):
+                cards, sources = practice(chunks, request)
+                if cards:
+                    context.metadata["chunks"] = sources
                     return ToolResult(
                         self.name,
                         True,

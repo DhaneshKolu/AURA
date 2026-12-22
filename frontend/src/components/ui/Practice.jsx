@@ -1,67 +1,159 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+
+// Keep focus and the next action visible without scrolling the page behind the desk.
+function focusStep(ref, showActions) {
+  requestAnimationFrame(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    const stream = element.closest(".stream");
+    if (!stream) return;
+    const quiz = element.closest(".practice").getBoundingClientRect();
+    const view = stream.getBoundingClientRect();
+    stream.scrollTop += showActions
+      ? Math.max(0, quiz.bottom - view.bottom + 12)
+      : Math.min(0, quiz.top - view.top - 12);
+  });
+}
+
 export default function Practice({ questions }) {
-  const [index, setIndex] = useState(0),
-    [chosen, setChosen] = useState(null),
-    [score, setScore] = useState(0);
-  const item = questions[index],
-    answered = chosen !== null;
+  const [round, setRound] = useState(() => questions.map((_, i) => i));
+  const [index, setIndex] = useState(0);
+  const [missed, setMissed] = useState([]);
+  const [chosen, setChosen] = useState(null);
+  const [draft, setDraft] = useState("");
+  const heading = useRef(null);
+  const feedback = useRef(null);
+  const item = questions[round[index]];
+  const typed = item.options.length === 0;
+  const answered = chosen !== null;
+  const finished = answered && index === round.length - 1;
+  const completed = index + Number(answered);
+  const correct = (value) =>
+    typed
+      ? value.trim().toLowerCase() === item.correct_answer.toLowerCase()
+      : value === item.correct_answer;
+
+  function check(value) {
+    if (answered) return;
+    setChosen(value);
+    if (!correct(value)) setMissed([...missed, round[index]]);
+    focusStep(feedback, true);
+  }
+
+  function advance(nextRound) {
+    if (nextRound) {
+      setRound(nextRound);
+      setMissed([]);
+      setIndex(0);
+    } else {
+      setIndex(index + 1);
+    }
+    setChosen(null);
+    setDraft("");
+    focusStep(heading, false);
+  }
+
   return (
     <div className="practice">
       <div className="progressText">
         <span>
-          Question {index + 1} / {questions.length}
+          {round.length === questions.length
+            ? `Question ${index + 1} / ${round.length}`
+            : `Review ${index + 1} / ${round.length} · Question ${round[index] + 1}`}
         </span>
-        <span>{score} correct</span>
+        <span>{completed - missed.length} correct</span>
       </div>
-      <progress max={questions.length} value={index + Number(answered)} />
-      <h3>{item.question}</h3>
-      {item.options.map((option, i) => (
-        <button
-          key={i}
-          disabled={answered}
-          data-result={
-            answered
-              ? option === item.correct_answer
-                ? "right"
-                : option === chosen
-                  ? "wrong"
-                  : ""
-              : ""
-          }
-          onClick={() => {
-            setChosen(option);
-            if (option === item.correct_answer) setScore(score + 1);
+      <progress
+        aria-label="Quiz progress"
+        max={round.length}
+        value={completed}
+      />
+      <h3 ref={heading} tabIndex={-1}>
+        {item.question}
+      </h3>
+      {typed ? (
+        <form
+          className="practiceEntry"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (draft.trim()) check(draft);
           }}
         >
-          <span>{"ABCD"[i]}</span>
-          {option}
-        </button>
-      ))}
-      <div role="status">
-        {answered && (
-          <p>
+          <input
+            aria-label="Missing word"
+            placeholder="Type the missing word"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={answered}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          {!answered && (
+            <>
+              <button className="advance" disabled={!draft.trim()}>
+                Check
+              </button>
+              <button type="button" onClick={() => check("")}>
+                Reveal
+              </button>
+            </>
+          )}
+        </form>
+      ) : (
+        item.options.map((option, i) => (
+          <button
+            key={i}
+            disabled={answered}
+            data-result={
+              answered
+                ? option === item.correct_answer
+                  ? "right"
+                  : option === chosen
+                    ? "wrong"
+                    : ""
+                : ""
+            }
+            onClick={() => check(option)}
+          >
+            <span>{"ABCD"[i]}</span>
+            {option}
+          </button>
+        ))
+      )}
+      {answered && (
+        <>
+          <p ref={feedback} tabIndex={-1}>
             <b>
-              {chosen === item.correct_answer
-                ? "Correct!"
-                : "Answer: " + item.correct_answer}
+              {correct(chosen) ? "Correct!" : "Answer: " + item.correct_answer}
             </b>{" "}
             {item.explanation}
           </p>
-        )}
-      </div>
-      {answered && (
-        <button
-          className="advance"
-          onClick={() => {
-            setChosen(null);
-            if (index === questions.length - 1) {
-              setIndex(0);
-              setScore(0);
-            } else setIndex(index + 1);
-          }}
-        >
-          {index === questions.length - 1 ? "Try again" : "Next question →"}
-        </button>
+          {finished ? (
+            <>
+              <p className="practiceScore" role="status">
+                {completed - missed.length} of {round.length} correct
+              </p>
+              <div className="practiceActions">
+                {missed.length > 0 && (
+                  <button className="advance" onClick={() => advance(missed)}>
+                    Retry missed ({missed.length})
+                  </button>
+                )}
+                <button
+                  className={missed.length ? "" : "advance"}
+                  onClick={() => advance(questions.map((_, i) => i))}
+                >
+                  Restart quiz
+                </button>
+              </div>
+            </>
+          ) : (
+            <button className="advance" onClick={() => advance()}>
+              Next question →
+            </button>
+          )}
+        </>
       )}
     </div>
   );

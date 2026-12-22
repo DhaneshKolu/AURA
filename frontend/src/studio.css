@@ -718,7 +718,17 @@ html[data-motion="off"] * {
 .practice progress {
   width: 100%;
   height: 5px;
+  display: block;
+  margin-top: 6px;
+  border-radius: 5px;
+  overflow: hidden;
   accent-color: #8862ff;
+}
+.practice progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.practice progress::-webkit-progress-value {
+  background: #8862ff;
 }
 .practice button {
   display: flex;
@@ -777,3 +787,52 @@ html[data-motion="off"] * {
 }
 
 .quizBoard { scroll-margin-top: 80px; }
+
+.practice .practiceEntry,
+.practice .practiceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.practice .practiceEntry input {
+  flex: 1 1 180px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+  padding: 10px 12px;
+  font-size: 16px;
+  border-radius: 12px;
+}
+.practice :is(.practiceEntry, .practiceActions) button {
+  width: fit-content;
+  margin: 0;
+}
+.practice .practiceScore {
+  margin-top: 12px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.practice [tabindex="-1"]:focus-visible {
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.studio .practice .advance:hover {
+  background: #5231b8;
+  color: white;
+}
+.desk .practice button:disabled[data-result="right"],
+.desk .practice button:disabled[data-result="wrong"] {
+  opacity: 1;
+}
+@media (max-width: 520px) {
+  .practice .practiceEntry input {
+    flex-basis: 100%;
+  }
+  .practice .practiceEntry button {
+    flex: 1;
+    justify-content: center;
+  }
+}

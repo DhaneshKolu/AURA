@@ -1,12 +1,13 @@
 import asyncio
 import json
+from typing import Annotated
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
-from typing import Annotated
+
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.llm_service import LLMService
-from app.services.quiz_practice import practice, quick_request
+from app.services.quiz_practice import practice
 
 
 class Question(BaseModel):
@@ -44,8 +45,12 @@ class QuizTool(AgentTool):
         try:
             model = None
             method = "practice"
-            quiz = practice(chunks) if quick_request(context.query) else []
-            if len(quiz) < 5:
+            quiz = []
+            if request := context.metadata.get("practice"):
+                quiz, evidence = practice(chunks, request)
+                if quiz:
+                    chunks = evidence
+            if not quiz:
                 method = "model"
                 # Sample across broad requests, keep highest-ranked topic matches.
                 count = min(3, len(chunks))
@@ -69,15 +74,6 @@ class QuizTool(AgentTool):
                     model.generate, prompt, schema=QUIZ.json_schema(), timeout=75
                 )
                 quiz = [q.model_dump() for q in QUIZ.validate_python(json.loads(raw))]
-            if method == "practice":
-                # Retain the matching evidence once per passage.
-                selected = {}
-                for q in quiz:
-                    for chunk in chunks:
-                        if q["explanation"] in " ".join(chunk["content"].split()):
-                            selected[chunk["chunk_id"]] = chunk
-                            break
-                chunks = list(selected.values())
             context.metadata["chunks"] = chunks
             return ToolResult(
                 self.name,

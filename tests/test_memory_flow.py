@@ -529,7 +529,7 @@ class MemoryFlow(unittest.TestCase):
         self.assertLess(len(self.generate.call_args.args[0]), 3000)
         self.assertEqual(self.generate.call_args.kwargs["schema"]["maxItems"], 5)
 
-    def study_document(self, user=1, n=1, status="COMPLETED"):
+    def study_document(self, user=1, n=1, status="COMPLETED", text=None):
         from app.models import Document, DocumentChunk
         from app.models.document import DocumentStatus
 
@@ -551,11 +551,205 @@ class MemoryFlow(unittest.TestCase):
                     DocumentChunk(
                         document_id=doc_id,
                         chunk_index=i,
-                        content=f"Section {i}. The final protocol for section {i} uses ordered delivery.",
+                        content=text
+                        or f"Section {i}. The final protocol for section {i} uses ordered delivery.",
                     )
                 )
             db.commit()
             return doc_id
+
+    def test_short_notes_keep_available_questions_without_ai(self):
+        text = (
+            "TCP delivers ordered data over connections. "
+            "UDP sends datagrams without delivery guarantees. "
+            "DNS resolves domain names into addresses. "
+            "ARP maps network addresses to hardware addresses."
+        )
+        doc = self.study_document(text=text)
+        with patch("app.services.retrieval_service.RetrievalService.search") as search:
+            for query, kind in [
+                ("Can you please quiz me?", "quiz"),
+                ("Make a quiz from my notes", "quiz"),
+                ("Generate MCQs from this file.", "quiz"),
+                ("Please create flash cards", "flashcards"),
+            ]:
+                with self.subTest(query):
+                    response = self.client.post(
+                        "chat", json={"question": query, "document_id": doc}
+                    )
+                    self.assertEqual(response.status_code, 200, response.text)
+                    data = response.json()
+                    self.assertEqual(len(data[kind]), 4)
+                    self.assertEqual(len(data["sources"]), 1)
+                    for item in data[kind]:
+                        if kind == "quiz":
+                            self.assertEqual(len(set(item["options"])), 4)
+                            self.assertIn(item["correct_answer"], item["options"])
+                            self.assertIn(item["explanation"], text)
+                        else:
+                            self.assertIn(item["answer"], text)
+            search.assert_not_called()
+        self.generate.assert_not_called()
+        self.delay.assert_not_called()
+
+    def test_practice_skips_fragments_and_duplicates_in_overlapping_passages(self):
+        from app.services.quiz_practice import practice, practice_request
+
+        first = "DNS maps names to addresses."
+        second = "UDP sends independent datagrams."
+        chunks = [
+            {"chunk_id": 10, "chunk_index": 0, "content": first},
+            {
+                "chunk_id": 11,
+                "chunk_index": 1,
+                "content": f"ered packet transmission in a network. {first} {second}",
+            },
+        ]
+        cards, evidence = practice(chunks, practice_request("Make flashcards"))
+        self.assertCountEqual([card["answer"] for card in cards], [first, second])
+        self.assertCountEqual(evidence, chunks)
+        quiz, _ = practice(chunks, practice_request("Create multiple-choice questions"))
+        self.assertEqual(quiz, [])
+
+    def test_short_quiz_while_indexing_and_retry_after_ready(self):
+        from app.models import Document
+        from app.models.document import DocumentStatus
+
+        sentence = "TCP delivers ordered data over connections."
+        doc = self.study_document(status="PROCESSING", text=sentence)
+        with patch(
+            "app.services.retrieval_service.RetrievalService.search", return_value=[]
+        ) as search:
+            data = self.client.post(
+                "chat", json={"question": "Could you test me?", "document_id": doc}
+            ).json()
+            cid = data["conversation_id"]
+            quiz = data["quiz"]
+            self.assertEqual(len(quiz), 1)
+            self.assertEqual(quiz[0]["options"], [])
+            self.assertEqual(quiz[0]["correct_answer"], "TCP")
+            self.assertEqual(quiz[0]["explanation"], sentence)
+            req = {
+                "question": "What is TCP?",
+                "conversation_id": cid,
+                "request_id": str(uuid4()),
+            }
+            response = self.client.post("chat", json=req)
+            self.assertEqual(response.status_code, 409)
+            self.assertIn("indexing", response.json()["detail"])
+            search.assert_not_called()
+            saved = self.client.get(f"conversations/{cid}").json()["messages"]
+            self.assertEqual(len(saved), 2)
+            self.assertEqual(saved[-1]["quiz"], quiz)
+            self.generate.assert_not_called()
+            with self.sessions() as db:
+                db.get(Document, doc).status = DocumentStatus.COMPLETED
+                db.commit()
+            self.assertEqual(self.client.post("chat", json=req).status_code, 200)
+            search.assert_called_once()
+
+    def test_practice_uses_last_citations_only_and_replays(self):
+        from app.services.retrieval_service import RetrievalService
+
+        sentence = "DNS resolves domain names into addresses."
+        doc = self.study_document(text=sentence)
+        self.study_document(text="TCP delivers ordered data over connections.")
+        with self.sessions() as db:
+            citations = RetrievalService().get_all_user_chunks(db, 1, doc)
+        self.generate.return_value = (
+            "Invented information that must never appear in practice."
+        )
+        for question, kind, field in [
+            ("Quiz me on that", "quiz", "explanation"),
+            ("Make flashcards from this", "flashcards", "answer"),
+        ]:
+            with patch.object(RetrievalService, "search", return_value=citations):
+                cid = self.client.post(
+                    "chat", json={"question": "What is DNS?"}
+                ).json()["conversation_id"]
+            self.generate.reset_mock()
+            self.delay.reset_mock()
+            req = {
+                "conversation_id": cid,
+                "question": question,
+                "request_id": str(uuid4()),
+            }
+            with patch("app.chat.router.agent_service.run", side_effect=AssertionError):
+                data = self.client.post("chat", json=req).json()
+                self.assertEqual(data["sources"], citations)
+                self.assertEqual(len(data[kind]), 1)
+                self.assertEqual(data[kind][0][field], sentence)
+                self.assertEqual(data["steps"][0]["tool"], kind)
+                self.assertEqual(self.client.post("chat", json=req).json(), data)
+            saved = self.client.get(f"conversations/{cid}").json()["messages"]
+            self.assertEqual(len(saved), 4)
+            self.assertEqual(saved[-1][kind], data[kind])
+            self.generate.assert_not_called()
+            self.delay.assert_not_called()
+
+    def test_practice_stops_on_scope_change_missing_sources_or_intervening_turn(self):
+        from app.models import DocumentChunk
+
+        doc = self.study_document()
+
+        def summarize():
+            return self.client.post(
+                "chat", json={"question": "Summarize", "document_id": doc}
+            ).json()["conversation_id"]
+
+        changed, intervening = summarize(), summarize()
+        missing_doc = self.study_document()
+        missing = self.client.post(
+            "chat", json={"question": "Summarize", "document_id": missing_doc}
+        ).json()["conversation_id"]
+        self.client.post(
+            "chat",
+            json={"conversation_id": intervening, "question": "I am learning Redis."},
+        )
+        with self.sessions() as db:
+            db.query(DocumentChunk).filter_by(document_id=missing_doc).delete()
+            db.commit()
+        for params in (
+            {},
+            {"conversation_id": changed, "document_id": None},
+            {"conversation_id": missing},
+            {"conversation_id": intervening},
+        ):
+            data = self.client.post(
+                "chat", json={**params, "question": "Quiz me on that"}
+            ).json()
+            self.assertIsNone(data["quiz"])
+            self.assertEqual(data["sources"], [])
+            self.assertIn("available sources", data["answer"])
+        self.login(2)
+        self.assertEqual(
+            self.client.post(
+                "chat", json={"conversation_id": changed, "question": "Quiz me on that"}
+            ).status_code,
+            404,
+        )
+        self.generate.assert_not_called()
+
+    def test_explicit_topic_and_multiple_choice_constraints(self):
+        from app.services.retrieval_service import RetrievalService
+
+        doc = self.study_document(text="DNS resolves domain names into addresses.")
+        cid = self.client.post(
+            "chat", json={"question": "Summarize", "document_id": doc}
+        ).json()["conversation_id"]
+        result = self.client.post(
+            "chat", json={"question": "Make MCQs from this", "conversation_id": cid}
+        ).json()
+        self.assertIsNone(result["quiz"])
+        self.assertIn("enough material", result["answer"])
+        self.generate.assert_not_called()
+        with patch.object(RetrievalService, "search", return_value=[]) as search:
+            for question in ["Quiz me on TCP", "Make flashcards about TCP"]:
+                self.client.post(
+                    "chat", json={"question": question, "conversation_id": cid}
+                )
+                self.assertEqual(search.call_args.kwargs["query"], question)
+            self.assertEqual(search.call_count, 2)
 
     def test_plan_without_document_or_embedding(self):
         result = self.client.post(

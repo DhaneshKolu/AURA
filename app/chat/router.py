@@ -14,7 +14,7 @@ from app.core.profiler import logger, profile
 from app.database.base import utc_now_naive
 from app.database.session import get_db
 from app.models.conversation import Conversation
-from app.models.document import Document
+from app.models.document import Document, DocumentStatus
 from app.models.message import Message
 from app.models.user import User
 from app.services.memory_eligibility import MemoryEligibilityService
@@ -33,9 +33,9 @@ def format_answer(data: dict) -> str:
     if "quiz" in data:
         questions = []
         for index, item in enumerate(data["quiz"], 1):
-            options = "\n".join(f"  {option}" for option in item["options"])
+            options = "".join(f"  {option}\n" for option in item["options"])
             questions.append(
-                f"{index}. {item['question']}\n{options}\n"
+                f"{index}. {item['question']}\n{options}"
                 f"Answer: {item['correct_answer']}\n{item['explanation']}"
             )
         return "\n\n".join(questions)
@@ -73,24 +73,6 @@ async def chat(
         document_id = None
 
     # --------------------------------------------------
-    # Validate document ownership
-    # --------------------------------------------------
-
-    if document_id is not None:
-        document = db.scalar(
-            select(Document).where(
-                Document.id == document_id,
-                Document.user_id == current_user.id,
-            )
-        )
-
-        if document is None:
-            raise HTTPException(
-                status_code=404,
-                detail="Document not found",
-            )
-
-    # --------------------------------------------------
     # Find existing conversation
     # --------------------------------------------------
 
@@ -112,9 +94,39 @@ async def chat(
     if conversation and "document_id" not in request.model_fields_set:
         document_id = conversation.document_id
 
+    # --------------------------------------------------
+    # Validate document ownership
+    # --------------------------------------------------
+
+    document = None
+    if document_id is not None:
+        document = db.scalar(
+            select(Document).where(
+                Document.id == document_id,
+                Document.user_id == current_user.id,
+            )
+        )
+
+        if document is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Document not found",
+            )
+
     with profile("chat.agent_execution"):
         agent_result = await local_turn(db, conversation, document_id, request)
         if agent_result is None:
+            if document and document.status == DocumentStatus.PROCESSING:
+                # Let the same planner decide which free-text requests need vectors.
+                first = agent_service.planner.plan(request.question).steps[0]
+                if (
+                    first.tool_name == "document_search"
+                    and first.metadata.get("retrieval_mode") != "general"
+                ):
+                    raise HTTPException(
+                        409,
+                        "This file is still indexing. Try a summary, quiz or flashcards now, or retry your question when the file is ready.",
+                    )
             agent_result = await agent_service.run(
                 db=db,
                 user_id=user_id,

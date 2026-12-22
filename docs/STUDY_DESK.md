@@ -39,6 +39,16 @@ Short personal statements recognized by the rule-based memory extractor, such as
 
 In an earlier 15-request SQLite test per action with unique request IDs and simulated generation and queue dispatch, median API times were 4.60 ms for follow-ups and 3.88 ms for acknowledgements. Follow-ups made one generation call each and no memory submissions. Acknowledgements made zero generation calls and one queue submission each. Neither path called vector search. These figures exclude actual model and worker time. Chromium checks with simulated API responses covered both buttons at 1366 and 390 pixels, including after refresh.
 
+## Practice from an answer
+
+After a sourced document answer, summary or rewrite, choose **Quiz on this** or **Cards from this**. You can also type “Quiz me on that” or “Make flashcards from this”. AURA checks the latest answer's file selection and resolves its citations against the current user's available documents. It uses up to the requested retrieval depth from those passages, which may include details beyond the answer. It never turns generated prose into study material. If the sources are missing or unsuitable, it asks for more context. This path uses neither semantic search nor Ollama.
+
+For broader practice, use **Quiz me** or **Flashcards**. “Can you quiz me?” and “Please make flash cards from my notes” also use sampled passages. A named topic like “Quiz me on TCP” still uses topic search. While a selected file is indexing, requests needing vector search return HTTP 409 without saving a turn. Retry when ready. General practice and summaries can begin once the file has text.
+
+Short notes can produce one to five practice items. If three distinct distractors are unavailable, type the missing word or choose **Reveal**. Matching ignores case and surrounding spaces. Reveal counts as a miss. **Retry missed** repeats only mistakes from the last round and preserves original question numbers. **Restart quiz** restores the full set. Explicit MCQ requests still require four choices. Broader requests may call Ollama when no usable items can be extracted.
+
+Update the frontend and backend together. In a quiz item, an empty `options` array means typed input. Multiple-choice items retain four distinct options. No new database migration is required for these practice changes.
+
 ## Resume and retry
 
 - Send “Quiz me”, refresh the conversation and answer a question. Ask “Explain question 2” or “Show card 3” after a deck. These requests read the most recent matching activity within ten assistant turns, stopping at a change in file scope or legacy message. They show the saved explanation without model inference. Quiz progress and checked tasks reset on refresh.
@@ -48,7 +58,11 @@ In an earlier 15-request SQLite test per action with unique request IDs and simu
 
 ## Verification on this branch
 
-378 tests passed on SQLite and disposable PostgreSQL. The migration was upgraded, downgraded one revision and reapplied. A ranked semantic search test checks that multiple matches require one SQL lookup including file and owner checks. Chromium checks at 1366 and 390 pixels used simulated API responses for stop, retry, reload and quiz interaction.
+384 tests passed on SQLite and disposable PostgreSQL. The migration was upgraded, downgraded one revision and reapplied. A ranked semantic search test checks that multiple matches require one SQL lookup including file and owner checks. Chromium checks at 1366 and 390 pixels used simulated API responses for stop, retry, reload and quiz interaction.
+
+Chromium checks at 1366 and 390 pixels exercised the built frontend against the isolated FastAPI test client. They covered typed answers, reveal, multiple choice, retrying missed items, restarting, reloading, flashcards and an indexing conflict. Frontend lint has the same 15 warnings as the preceding revision.
+
+On the 10 MiB synthetic fixture, “Quiz me on that” after a summary took a median of 9.25 ms on PostgreSQL and 6.23 ms on SQLite over ten requests per database. Neither the encoder nor the generation stub was called during those requests. These API measurements exclude uploads, indexing, summary preparation and browser time.
 
 In an earlier synthetic benchmark, the 10 MiB PostgreSQL run took 2.85 seconds to index. Median summary, quiz, flashcards and plan times were 23.74, 26.53, 21.46 and 21.64 ms respectively. These ten-request samples omit live inference and browser round trips. The harness sends requests without retry IDs. Timings vary across hosts.
 
@@ -76,7 +90,7 @@ python -m evaluation.stress_study --models-only
 npm --prefix frontend run build
 ```
 
-The stress run generates repetitive networking text at 1 KiB, 1 MiB and 10 MiB and checks rejection one byte over the limit. It sends ten requests per action per size using the FastAPI test client. It uses synthetic vectors, embedded Qdrant, an inline worker and a stub model. The four fast actions assert zero generation calls. The API check for “What am I learning?” asserts the stored Redis answer with no generation. The live flag additionally probes MiniLM startup and batch inference and two Ollama summaries. Use --models-only to run just these model probes. Encoder breakdown separates dependency import, cache miss if applicable, and model loading. Same-process reuse measures a second wrapper around the initialized encoder. A fresh process has its own cache in memory. Summary components show Ollama load, prompt and generation times when successful. It does not run 10 MiB through the live model. The first model load may download uncached weights.
+The stress run generates repetitive networking text at 1 KiB, 1 MiB and 10 MiB and checks rejection one byte over the limit. It sends ten requests per action per size using the FastAPI test client. It uses synthetic vectors, embedded Qdrant, an inline worker and a stub model. The five fast actions check that no embedding or generation calls occur during each request. “Quiz me on that” also checks that all returned sources come from the preceding summary. The API check for “What am I learning?” asserts the stored Redis answer with no generation. The live flag additionally probes MiniLM startup and batch inference and two Ollama summaries. Use --models-only to run just these model probes. Encoder breakdown separates dependency import, cache miss if applicable, and model loading. Same-process reuse measures a second wrapper around the initialized encoder. A fresh process has its own cache in memory. Summary components show Ollama load, prompt and generation times when successful. It does not run 10 MiB through the live model. The first model load may download uncached weights.
 
 ## Earlier measurements at `a0f8619`
 
