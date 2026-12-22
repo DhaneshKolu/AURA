@@ -5,6 +5,7 @@ from app.agent.base import AgentTool
 from app.agent.schemas import ToolResult
 from app.models.document import Document
 from app.models.memory import Memory
+from app.services.memory_intent import MemoryIntentService
 from app.services.retrieval_service import RetrievalService
 from app.agent.tools.summarization import highlights
 
@@ -61,11 +62,9 @@ class StudyPlanTool(AgentTool):
                 .limit(20)
             )
             for (text,) in skill:
-                current = re.fullmatch(
-                    r"I am (?:currently )?(?:learning|studying) (.+)", text, re.I
-                )
+                current = MemoryIntentService.learning_topic(text)
                 if current:
-                    subject = current[1].rstrip(".")
+                    subject = current
                     break
         lines = [
             f"{days}-day study plan · {subject[:160] or 'Choose one topic'}",

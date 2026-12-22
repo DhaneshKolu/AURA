@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2:3b"
 
+    EMBEDDING_WARMUP: bool = False
+
     MEMORY_DYNAMIC_ALLOCATION: bool = True
     MEMORY_ADAPTIVE_RANKING: bool = True
     MEMORY_CONTEXT_CHARS: int = Field(default=1800, ge=64, le=20000)

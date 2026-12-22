@@ -1,7 +1,10 @@
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
+    request_id: UUID | None = None
     question: str = Field(
         min_length=1,
         description="Ask about personal memories or uploaded documents.",
@@ -37,6 +40,9 @@ class ChatSource(BaseModel):
 class ExecutionStep(BaseModel):
     tool: str
     duration_ms: float
+    load_ms: float | None = None
+    prompt_ms: float | None = None
+    generation_ms: float | None = None
     selected: int | None = None
     chars: int | None = None
     budget: int | None = None

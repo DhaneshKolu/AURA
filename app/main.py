@@ -1,14 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
-from sqlalchemy.orm import Session
 
 from app.api.v1.router import router as api_router
 from app.core.config import settings
-from app.database.session import engine
+from app.services.embedding_service import EmbeddingService
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if settings.EMBEDDING_WARMUP:
+        EmbeddingService.start_warmup()
+    yield
 
 
 app = FastAPI(
+    lifespan=lifespan,
     title=settings.APP_NAME,
     debug=settings.DEBUG,
 )

@@ -2,6 +2,14 @@ import re
 
 
 class MemoryIntentService:
+    @staticmethod
+    def learning_topic(text: str) -> str | None:
+        match = re.fullmatch(
+            r"(?:i am|i['’]m) (?:currently )?(?:learning|studying) (.+)",
+            " ".join(text.split()).rstrip("."), re.I,
+        )
+        return match[1] if match else None
+
     LEARNING_QUERIES = (
         "what am i currently learning",
         "what i am currently learning",

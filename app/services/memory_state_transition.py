@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 
 from app.memory.constants import MemoryStatus
+from app.services.adaptive_memory import utc
 
 from app.services.memory_conflict_resolution import (
     MemoryConflictResolutionService,
@@ -74,10 +75,10 @@ class MemoryStateTransitionService:
             return False
 
         if (
-            replacement_memory.created_at,
+            utc(replacement_memory.created_at),
             replacement_memory.id,
         ) <= (
-            existing_memory.created_at,
+            utc(existing_memory.created_at),
             existing_memory.id,
         ):
             return False

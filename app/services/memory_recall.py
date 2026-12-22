@@ -14,6 +14,7 @@ from app.services.memory_consolidation_retrieval_service import (
     MemoryConsolidationRetrievalService,
 )
 from app.services.memory_service import MemoryService
+from app.services.memory_intent import MemoryIntentService
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +102,15 @@ class MemoryRecall:
             if adaptive and not category:
                 budget = min(budget, max(512, 240 * top_k))
         now = datetime.now(timezone.utc)
+        if not (category and allocation):
+            count = len(candidates)
+        # A proficiency alone is not evidence of a current study activity.
+        # Filter before ranking, consolidation and access tracking.
+        if category == "SKILL" and MemoryIntentService.is_learning_query(query):
+            candidates = (
+                item for item in candidates
+                if MemoryIntentService.learning_topic(item["memory"].content)
+            )
         data = policy.select(
             candidates,
             user_id=user_id,
@@ -123,7 +133,7 @@ class MemoryRecall:
             "adaptive": adaptive,
             "effective_depth": top_k,
             "working_capacity": allocation["capacity"] if allocation else None,
-            "candidate_count": count if category and allocation else len(candidates),
+            "candidate_count": count,
             "selected_count": len(data),
             "ranked_source_ids": [row["id"] for row in data],
             "context_budget": budget,

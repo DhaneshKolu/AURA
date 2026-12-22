@@ -77,6 +77,9 @@ class LLMService:
         generated_tokens = data.get("eval_count", 0) or 0
 
         self.last_usage = {
+            "load_ms": round(load_duration / 1e6, 2),
+            "prompt_ms": round(prompt_eval_duration / 1e6, 2),
+            "generation_ms": round(eval_duration / 1e6, 2),
             "prompt_tokens": data.get("prompt_eval_count"),
             "generated_tokens": data.get("eval_count"),
         }

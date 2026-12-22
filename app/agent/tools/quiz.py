@@ -42,6 +42,7 @@ class QuizTool(AgentTool):
         if not chunks:
             return ToolResult(self.name, False, error="No document content")
         try:
+            model = None
             method = "practice"
             quiz = practice(chunks) if quick_request(context.query) else []
             if len(quiz) < 5:
@@ -63,8 +64,9 @@ class QuizTool(AgentTool):
                     "Keep each explanation to one short sentence. Return a JSON array.\n"
                     f"Request: {context.query[:200]}\nPassages:\n{passages}"
                 )
+                model = LLMService()
                 raw = await asyncio.to_thread(
-                    LLMService().generate, prompt, schema=QUIZ.json_schema()
+                    model.generate, prompt, schema=QUIZ.json_schema(), timeout=75
                 )
                 quiz = [q.model_dump() for q in QUIZ.validate_python(json.loads(raw))]
             if method == "practice":
@@ -82,6 +84,7 @@ class QuizTool(AgentTool):
                 True,
                 data={"quiz": quiz},
                 metadata={
+                    **(model.last_usage if model else {}),
                     "method": method,
                     "source_chunk_count": len(chunks),
                     "question_count": len(quiz),

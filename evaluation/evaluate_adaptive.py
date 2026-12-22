@@ -15,6 +15,7 @@ from unittest.mock import patch
 from qdrant_client import QdrantClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
 
 from app.agent.service import AgentService
 from app.core.config import settings
@@ -141,7 +142,9 @@ async def run_case(row, adaptive, live):
         # Preserve the original ranking-only comparison.
         stack.enter_context(patch.object(settings,"MEMORY_DYNAMIC_ALLOCATION",False))
         # Recreate the same state for each question so prior access counts cannot bias comparisons.
-        engine = create_engine("sqlite://")
+        engine = create_engine(
+            "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+        )
         stack.callback(engine.dispose)
         Base.metadata.create_all(engine)
         db = stack.enter_context(Session(engine))

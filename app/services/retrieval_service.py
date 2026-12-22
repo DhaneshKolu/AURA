@@ -1,15 +1,13 @@
 from functools import cached_property
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.profiler import logger, profile
 from app.models.document import Document, DocumentStatus
 from app.models.document_chunk import DocumentChunk
-
 from app.services.embedding_service import EmbeddingService
 from app.services.qdrant_service import QdrantService
-
-from app.core.profiler import profile, logger
 
 
 class RetrievalService:
@@ -63,59 +61,20 @@ class RetrievalService:
                     document_id=document_id,
                 )
 
-            results = []
+            # Preserve vector ranking while rechecking ownership in a single query.
+            scores = {}
+            for hit in qdrant_results:
+                chunk_id = (hit.payload or {}).get("chunk_id")
+                if type(chunk_id) is int and hit.score >= self.MIN_RELEVANCE_SCORE:
+                    scores.setdefault(chunk_id, hit.score)
 
-            # ------------------------------------------
-            # 3. Process retrieved chunks
-            # ------------------------------------------
-
-            with profile("retrieval.process_results"):
-                for result in qdrant_results:
-                    # Ignore semantically weak matches
-                    if result.score < self.MIN_RELEVANCE_SCORE:
-                        continue
-
-                    chunk_id = result.payload.get("chunk_id")
-
-                    if chunk_id is None:
-                        continue
-
-                    # ----------------------------------
-                    # 4. Retrieve from PostgreSQL
-                    # ----------------------------------
-
-                    with profile("retrieval.postgres_lookup"):
-                        chunk = db.scalar(
-                            select(DocumentChunk)
-                            .join(Document)
-                            .where(
-                                DocumentChunk.id == chunk_id,
-                                Document.status == DocumentStatus.COMPLETED,
-                                Document.id == document_id
-                                if document_id is not None
-                                else True,
-                                Document.user_id == user_id,
-                            )
-                        )
-
-                    if chunk is None:
-                        continue
-
-                    # ----------------------------------
-                    # 5. Construct retrieval result
-                    # ----------------------------------
-
-                    with profile("retrieval.result_construction"):
-                        results.append(
-                            {
-                                "document_id": chunk.document_id,
-                                "chunk_id": chunk.id,
-                                "chunk_index": chunk.chunk_index,
-                                "score": result.score,
-                                "filename": chunk.document.filename,
-                                "content": chunk.content,
-                            }
-                        )
+            with profile("retrieval.postgres_lookup"):
+                rows = load_passages(db, user_id, scores, document_id)
+            results = [
+                dict(rows[key], score=score)
+                for key, score in scores.items()
+                if key in rows
+            ]
 
             logger.info(
                 "[RETRIEVAL] mode=semantic | top_k=%s | returned_chunks=%s",
@@ -171,13 +130,43 @@ class RetrievalService:
             .limit(limit)
         )
         return [
-            dict(
-                document_id=row.document_id,
-                chunk_id=row.id,
-                chunk_index=row.chunk_index,
-                score=None,
-                filename=name,
-                content=row.content,
-            )
+            {
+                "document_id": row.document_id,
+                "chunk_id": row.id,
+                "chunk_index": row.chunk_index,
+                "score": None,
+                "filename": name,
+                "content": row.content,
+            }
             for row, name in db.execute(query)
         ]
+
+
+def load_passages(db, user_id, ids, document_id=None, *, include_processing=False):
+    """Resolve saved citations and vector hits against current owned documents."""
+    if not ids:
+        return {}
+    statuses = [DocumentStatus.COMPLETED]
+    if include_processing:
+        statuses.append(DocumentStatus.PROCESSING)
+    query = (
+        select(DocumentChunk, Document.filename)
+        .join(Document)
+        .where(
+            Document.user_id == user_id,
+            Document.status.in_(statuses),
+            DocumentChunk.id.in_(list(ids)),
+        )
+    )
+    if document_id is not None:
+        query = query.where(Document.id == document_id)
+    return {
+        row.id: {
+            "document_id": row.document_id,
+            "chunk_id": row.id,
+            "chunk_index": row.chunk_index,
+            "filename": name,
+            "content": row.content,
+        }
+        for row, name in db.execute(query)
+    }

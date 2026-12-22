@@ -133,6 +133,7 @@ DOCUMENT CONTENT:
                 metadata={
                     "source_chunk_count": len(chunks),
                     "flashcard_count": len(flashcards),
+                    **llm_service.last_usage,
                 },
             )
 

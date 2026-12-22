@@ -58,6 +58,18 @@ class TestMemoryStateTransition(unittest.TestCase):
             access_count=0,
         )
 
+    def test_mixed_utc_timestamps_keep_instant_and_id_order(self):
+        # SQLite returns UTC without tzinfo. A freshly flushed value retains it.
+        self.old.created_at = self.now.replace(tzinfo=None)
+        offset = timezone(timedelta(hours=5, minutes=30))
+        self.new.created_at = self.now.astimezone(offset)
+        self.assertTrue(self.service.can_supersede(self.old, self.new))
+        self.new.created_at -= timedelta(seconds=1)
+        self.assertFalse(self.service.can_supersede(self.old, self.new))
+        self.old.created_at = self.now.astimezone(offset)
+        self.new.created_at = (self.now + timedelta(seconds=1)).replace(tzinfo=None)
+        self.assertTrue(self.service.can_supersede(self.old, self.new))
+
     def test_verified_supersession(self):
 
         self.assertTrue(

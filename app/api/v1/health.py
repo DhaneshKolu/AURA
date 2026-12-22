@@ -4,6 +4,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.config import settings
 from app.database.session import engine
+from app.services.embedding_service import EmbeddingService
 
 
 router = APIRouter(
@@ -18,6 +19,12 @@ def health_check():
         "service": settings.APP_NAME,
         "environment": settings.APP_ENV,
     }
+
+
+@router.get("/health/encoder")
+def encoder_health():
+    """Report this API process only. Reading status never starts a load."""
+    return {"warmup_enabled": settings.EMBEDDING_WARMUP, **EmbeddingService.status()}
 
 
 @router.get("/health/ready")

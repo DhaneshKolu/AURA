@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { getDocument, getDocuments, uploadDocument } from "../../api/documents";
 import { getConversation } from "../../api/conversations";
-import { sendChatMessage } from "../../api/chat";
+import { retrievalDepth, sendChatMessage } from "../../api/chat";
 import Practice from "./Practice";
 import OrbitArt from "./OrbitArt";
 import "./desk.css";
@@ -32,7 +32,11 @@ const actions = [
   [Brain, "Recall goals", "What are my goals?"],
   [Sparkles, "AI summary", "Write a detailed summary of my documents."],
 ];
-function Answer({ message }) {
+const followUps = [
+  ["Explain simply", "Explain that more simply"],
+  ["Shorten", "Make it shorter"],
+];
+function Answer({ message, onFollowUp }) {
   const [copy, setCopy] = useState("Copy");
   const [done, setDone] = useState([]);
   const plan = message.content.includes("day study plan · ");
@@ -57,10 +61,15 @@ function Answer({ message }) {
         </button>
       </div>
       {message.quiz?.length ? (
-        <Practice questions={message.quiz} />
+        <>
+          <Practice questions={message.quiz} />
+          <small>Ask “Explain question 2” to review an answer.</small>
+        </>
       ) : message.flashcards?.length ? (
         <div className="deck">
-          <p>Try answering before you reveal each card.</p>
+          <p>
+            Try answering before you reveal each card, or ask “Show card 2”.
+          </p>
           {message.flashcards.map((card, i) => (
             <details key={i}>
               <summary>
@@ -96,6 +105,19 @@ function Answer({ message }) {
       ) : (
         <div className="proseAnswer">{message.content}</div>
       )}
+      {onFollowUp &&
+        !!message.sources?.length &&
+        ["generate", "summarize", "follow_up"].includes(
+          message.steps?.at(-1)?.tool,
+        ) && (
+          <div className="followUps">
+            {followUps.map(([label, question]) => (
+              <button key={label} onClick={() => onFollowUp(question, true)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       {!!message.sources?.length && (
         <details>
           <summary>{message.sources.length} source passages</summary>
@@ -115,6 +137,12 @@ function Answer({ message }) {
           {message.steps.map((step, i) => (
             <p key={i}>
               {step.tool.replaceAll("_", " ")} · {step.duration_ms} ms
+              {step.generation_ms != null && (
+                <small className="block">
+                  Model load {step.load_ms} ms · Prompt {step.prompt_ms} ms ·
+                  Generation {step.generation_ms} ms
+                </small>
+              )}
             </p>
           ))}
         </details>
@@ -122,7 +150,7 @@ function Answer({ message }) {
     </article>
   );
 }
-function Wait({ label }) {
+function Wait({ label, onStop }) {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setElapsed((n) => n + 1), 1000);
@@ -132,6 +160,7 @@ function Wait({ label }) {
     <div className="deskWait">
       <LoaderCircle className="animate-spin" size={16} />
       {label} · {elapsed}s{" "}
+      {onStop && <button onClick={onStop}>Stop waiting</button>}
       {elapsed >= 15 ? " · Still waiting for the server" : ""}
     </div>
   );
@@ -148,6 +177,7 @@ export default function StudyDesk({ first, onChange, children }) {
     inflight = useRef();
   const [messages, setMessages] = useState([]),
     [text, setText] = useState(""),
+    [pendingRetry, setPendingRetry] = useState(null),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const [files, setFiles] = useState([]),
@@ -158,13 +188,17 @@ export default function StudyDesk({ first, onChange, children }) {
     [failed, setFailed] = useState(false);
   useEffect(() => {
     if (cid === current.current) return;
+    inflight.current?.abort();
+    inflight.current = null;
+    setBusy("");
+    setPendingRetry(null);
+    setMessages([]);
+    setText("");
     let live = true;
     if (!cid) {
       current.current = null;
       setFailed(false);
       setError("");
-      setText("");
-      setMessages([]);
       choose(Number(documentId) || null);
       setLoading(false);
       return;
@@ -200,7 +234,10 @@ export default function StudyDesk({ first, onChange, children }) {
     getDocuments()
       .then(setFiles)
       .catch(() => setError("Couldn’t load files. Refresh to try again."));
-    return () => inflight.current?.abort();
+    return () => {
+      inflight.current?.abort();
+      inflight.current = null;
+    };
   }, []);
   useEffect(() => {
     let live = true,
@@ -237,6 +274,7 @@ export default function StudyDesk({ first, onChange, children }) {
   const disabled = !!busy || loading || failed;
   function select(id) {
     setError("");
+    setPendingRetry(null);
     choose(id);
     setDoc(null);
     setRetry((r) => r + 1);
@@ -264,9 +302,16 @@ export default function StudyDesk({ first, onChange, children }) {
   }
   async function send(question, shortcut = false) {
     const q = question.trim();
-    if (disabled || !q || !ready) return;
+    if (disabled || inflight.current || !q || !ready) return;
     if (
       indexing &&
+      !followUps.some(
+        ([, prompt]) =>
+          prompt.toLowerCase() === q.toLowerCase().replace(/[.?!]+$/, ""),
+      ) &&
+      !/^(?:please )?(?:explain|show|review|what(?:'s| is) the answer to) (?:quiz )?(?:question|q|flashcard|card)\s*#?\s*\d{1,3}[.?!]*$/i.test(
+        q,
+      ) &&
       !/^(summari[sz]e(?: my documents)?\.?|summary|create flashcards from my documents\.?|quiz me|create a study plan for me|write a detailed summary of my documents\.?)$/i.test(
         q,
       )
@@ -276,6 +321,22 @@ export default function StudyDesk({ first, onChange, children }) {
       );
       return;
     }
+    const attempt =
+      pendingRetry?.question === q
+        ? pendingRetry
+        : {
+            question: q,
+            requestId:
+              crypto.randomUUID?.() ??
+              Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+                b.toString(16).padStart(2, "0"),
+              ).join(""),
+            conversationId: cid,
+            documentId: chosen,
+            topK: retrievalDepth(),
+            shortcut,
+          };
+    setPendingRetry(null);
     const c = new AbortController();
     inflight.current = c;
     setError("");
@@ -294,9 +355,7 @@ export default function StudyDesk({ first, onChange, children }) {
     const start = performance.now();
     try {
       const result = await sendChatMessage({
-        question: q,
-        conversationId: cid,
-        documentId: chosen,
+        ...attempt,
         signal: c.signal,
       });
       if (c.signal.aborted) return;
@@ -312,23 +371,29 @@ export default function StudyDesk({ first, onChange, children }) {
           role: "assistant",
           content: result.answer,
           ...result,
+          scope: chosen,
           ms: performance.now() - start,
         },
       ]);
       onChange?.();
     } catch (e) {
-      if (!c.signal.aborted) {
+      if (inflight.current === c) {
+        setPendingRetry(attempt);
         setMessages((prev) => prev.slice(0, -1));
-        if (!shortcut) setText(q);
+        if (!shortcut) setText((draft) => draft || q);
         setError(
-          typeof e.response?.data?.detail === "string"
-            ? e.response.data.detail
-            : "The request failed or timed out. Check the connection and retry.",
+          c.signal.aborted
+            ? "Stopped waiting. The server may still finish this answer."
+            : typeof e.response?.data?.detail === "string"
+              ? e.response.data.detail
+              : "The request failed or timed out. Check the connection and retry.",
         );
       }
     } finally {
-      inflight.current = null;
-      setBusy("");
+      if (inflight.current === c) {
+        inflight.current = null;
+        setBusy("");
+      }
     }
   }
   const active = messages.length > 0 || loading || failed;
@@ -369,7 +434,18 @@ export default function StudyDesk({ first, onChange, children }) {
                   {m.content}
                 </div>
               ) : (
-                <Answer key={i} message={m} />
+                <Answer
+                  key={i}
+                  message={m}
+                  onFollowUp={
+                    i === messages.length - 1 &&
+                    !disabled &&
+                    ready &&
+                    m.scope === chosen
+                      ? send
+                      : null
+                  }
+                />
               ),
             )}
           </div>
@@ -397,7 +473,16 @@ export default function StudyDesk({ first, onChange, children }) {
         </>
       )}
       <div className="deskStatus" role="status">
-        {busy && <Wait label={busy} />}
+        {busy && (
+          <Wait
+            label={busy}
+            onStop={
+              !busy.startsWith("Uploading ")
+                ? () => inflight.current?.abort()
+                : null
+            }
+          />
+        )}
         {chosen && (
           <div className="attachment">
             <Files size={15} />
@@ -431,7 +516,25 @@ export default function StudyDesk({ first, onChange, children }) {
             </button>
           </div>
         )}
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert">
+            {error}{" "}
+            {pendingRetry && (
+              <button
+                disabled={disabled || !ready}
+                onClick={() =>
+                  send(
+                    pendingRetry.question,
+                    pendingRetry.shortcut ||
+                      text.trim() !== pendingRetry.question,
+                  )
+                }
+              >
+                Retry
+              </button>
+            )}
+          </p>
+        )}
       </div>
       <div className="composer">
         <textarea

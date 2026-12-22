@@ -261,3 +261,28 @@
   margin-top: 10px;
   color: var(--accent);
 }
+.deskStatus :is(.deskWait, [role="alert"]) button {
+  color: var(--accent);
+  font-weight: 700;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--chrome);
+}
+.desk .followUps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 10px;
+}
+.desk .followUps button {
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 16px;
+}
+.desk .followUps button:hover {
+  text-decoration: underline;
+}

@@ -1,3 +1,5 @@
+from sqlalchemy import insert
+
 from app.workers.celery_app import celery_app
 from app.core.config import settings
 from app.services.memory_maintenance import consolidate_anchor
@@ -68,14 +70,23 @@ def process_document(document_id: int) -> None:
 
         # Publish a complete text snapshot before starting expensive vector work.
         # Never expose partial text. Search still requires COMPLETED.
-        rows = [
-            DocumentChunk(document_id=document_id, chunk_index=i, content=t)
-            for i, t in enumerate(chunks)
-        ]
-        db.add_all(rows)
-        db.flush()
-        for row in rows:
-            db.expunge(row)
+        # SQLite otherwise issues one INSERT per row to recover generated IDs
+        # in input order. Correlate by chunk_index instead of RETURNING order.
+        statement = insert(DocumentChunk).returning(
+            DocumentChunk.id, DocumentChunk.chunk_index, DocumentChunk.content
+        )
+        rows = []
+        for start in range(0, len(chunks), 1000):
+            values = [
+                {"document_id": document_id, "chunk_index": i, "content": text}
+                for i, text in enumerate(chunks[start : start + 1000], start)
+            ]
+            rows.extend(db.execute(statement, values))
+        rows.sort(key=lambda row: row.chunk_index)
+        if len(rows) != len(chunks) or any(
+            row.chunk_index != i for i, row in enumerate(rows)
+        ):
+            raise RuntimeError("Incomplete chunk insertion")
         db.commit()
         embedding_service = EmbeddingService()
         qdrant_service = QdrantService()
@@ -88,7 +99,7 @@ def process_document(document_id: int) -> None:
         for offset in range(0, len(rows), batch_size):
             batch = rows[offset : offset + batch_size]
             vectors = embedding_service.embed_texts(
-                chunks[offset : offset + batch_size]
+                [row.content for row in batch]
             )
             qdrant_service.upsert_chunks(document, batch, vectors)
 

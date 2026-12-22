@@ -8,6 +8,7 @@ export function retrievalDepth() {
 export async function sendChatMessage({
   question,
   signal,
+  requestId,
   conversationId = null,
   documentId = null,
   topK = retrievalDepth(),
@@ -16,6 +17,7 @@ export async function sendChatMessage({
     "/chat",
     {
       question,
+      request_id: requestId,
       conversation_id: conversationId,
       document_id: documentId,
       top_k: topK,

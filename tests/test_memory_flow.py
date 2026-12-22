@@ -3,7 +3,7 @@
 import json
 import os
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -93,6 +93,8 @@ class MemoryFlow(unittest.TestCase):
             patch.object(tasks.consolidate_memory, "apply_async")
         )
         self.delay = self.enterContext(patch.object(tasks.process_memory, "delay"))
+        # Isolated tests and synthetic benchmarks never warm real model weights.
+        self.enterContext(patch.object(settings, "EMBEDDING_WARMUP", False))
         self.client = self.enterContext(
             TestClient(app, base_url="http://testserver/api/v1/")
         )
@@ -108,6 +110,18 @@ class MemoryFlow(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["id"]
 
+    def test_worker_reverses_persisted_preference_across_sessions(self):
+        self.generate.return_value = '{"relationship":"INDEPENDENT"}'
+        original = "I prefer Java for backend development."
+        reversal = "I no longer prefer Java for backend development."
+        for text in (original, reversal):
+            self.assertEqual(tasks.process_memory.run(1, text)["status"], "completed")
+        with self.sessions() as db:
+            old, new = db.query(Memory).filter_by(user_id=1).order_by(Memory.id).all()
+            self.assertEqual((old.content, old.status), (original, "SUPERSEDED"))
+            self.assertEqual(old.superseded_by_id, new.id)
+            self.assertEqual((new.content, new.status), (reversal, "ACTIVE"))
+
     def test_worker_to_agent_and_archive(self):
         for text in ["I am learning Redis.", "I am learning Redis for caching."]:
             self.assertEqual(tasks.process_memory.run(1, text)["status"], "completed")
@@ -115,15 +129,15 @@ class MemoryFlow(unittest.TestCase):
         args = self.dispatch.call_args.kwargs["args"]
         self.assertEqual(tasks.consolidate_memory.run(*args), "CREATE")
         self.assertEqual(tasks.consolidate_memory.run(*args), "REUSE")
-        self.generate.return_value = "You are learning Redis for caching."
+        self.generate.reset_mock()
         response = self.client.post(
             "chat", json={"question": "What am I currently learning?"}
         )
         self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["answer"], self.generate.return_value)
-        prompt = self.generate.call_args.args[0]
-        self.assertIn("- I am learning Redis for caching.", prompt)
-        self.assertNotIn("- I am learning Redis.\n", prompt)
+        self.assertEqual(
+            response.json()["answer"], "You are learning Redis for caching."
+        )
+        self.generate.assert_not_called()
         self.delay.assert_not_called()
         rows = self.client.get("memories").json()
         self.assertEqual([r["access_count"] for r in rows], [1, 1])
@@ -197,7 +211,7 @@ class MemoryFlow(unittest.TestCase):
                 MemoryRecall(db)._track(
                     1,
                     [{"id": key, "content": "changed", "memory_type": "PREFERENCE"}],
-                    datetime.now(timezone.utc),
+                    datetime.now(UTC),
                 )
             self.assertEqual(db.get(Memory, key).access_count, 0)
 
@@ -224,7 +238,7 @@ class MemoryFlow(unittest.TestCase):
             m = db.get(Memory, key)
             m.importance_score = 0.2
             m.last_confirmed_at = m.updated_at = m.created_at = datetime.now(
-                timezone.utc
+                UTC
             ) - timedelta(days=181)
             db.commit()
         row = self.client.get("memories").json()[0]
@@ -234,26 +248,26 @@ class MemoryFlow(unittest.TestCase):
     @patch("app.agent.tools.document_search.RetrievalService")
     def test_study_tools_generate_persisted_text(self, retrieval):
         retrieval.return_value.get_all_user_chunks.return_value = [
-            dict(
-                document_id=1,
-                chunk_id=1,
-                chunk_index=0,
-                filename="sample.txt",
-                content="A fact",
-                score=None,
-            )
+            {
+                "document_id": 1,
+                "chunk_id": 1,
+                "chunk_index": 0,
+                "filename": "sample.txt",
+                "content": "A fact",
+                "score": None,
+            }
         ]
         for name, item in [
             (
                 "quiz",
-                dict(
-                    question="Which?",
-                    options=["A", "B", "C", "D"],
-                    correct_answer="B",
-                    explanation="B is correct.",
-                ),
+                {
+                    "question": "Which?",
+                    "options": ["A", "B", "C", "D"],
+                    "correct_answer": "B",
+                    "explanation": "B is correct.",
+                },
             ),
-            ("flashcards", dict(question="Which?", answer="B")),
+            ("flashcards", {"question": "Which?", "answer": "B"}),
         ]:
             self.generate.return_value = json.dumps([item] * 5)
             result = self.client.post(
@@ -326,6 +340,7 @@ class MemoryFlow(unittest.TestCase):
         self.assertEqual(self.client.get(f"memories/{key}").json()["status"], "ACTIVE")
 
     def test_bad_generation_not_saved_as_empty_answer(self):
+        self.store("I am learning Redis.")
         self.generate.return_value = ""
         response = self.client.post("chat", json={"question": "What are my skills?"})
         self.assertEqual(response.status_code, 502)
@@ -398,8 +413,8 @@ class MemoryFlow(unittest.TestCase):
             )
 
     def test_store_audit(self):
-        from evaluation.check_stores import differences
         from app.services.qdrant_service import QdrantService
+        from evaluation.check_stores import differences
 
         key = self.store("I am learning Redis.")
         service = QdrantService()
@@ -496,14 +511,14 @@ class MemoryFlow(unittest.TestCase):
     @patch("app.agent.tools.document_search.RetrievalService")
     def test_model_quiz_bounds(self, retrieval):
         retrieval.return_value.get_all_user_chunks.return_value = [
-            dict(
-                document_id=1,
-                chunk_id=i,
-                chunk_index=i,
-                score=None,
-                filename="long.txt",
-                content="x" * 1000,
-            )
+            {
+                "document_id": 1,
+                "chunk_id": i,
+                "chunk_index": i,
+                "score": None,
+                "filename": "long.txt",
+                "content": "x" * 1000,
+            }
             for i in range(50)
         ]
         self.generate.return_value = "[]"
@@ -615,7 +630,7 @@ class MemoryFlow(unittest.TestCase):
         ).json()
         self.assertIn("unavailable", data["answer"])
         self.assertLess(len(self.generate.call_args.args[0]), 2600)
-        self.assertEqual(self.generate.call_args.kwargs["max_tokens"], 220)
+        self.assertEqual(self.generate.call_args.kwargs["max_tokens"], 160)
         self.assertLessEqual(len(data["sources"]), 6)
 
     def test_attach_switch_detach(self):
@@ -673,6 +688,371 @@ class MemoryFlow(unittest.TestCase):
         records = self.client.get("memories").json()
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["confirmation_count"], 2)
-        self.client.post("chat", json={"question": "What am I learning?"})
-        self.assertIn("I am learning Redis.", self.generate.call_args.args[0])
+        self.generate.reset_mock()
+        answer = self.client.post("chat", json={"question": "What am I learning?"})
+        self.assertEqual(answer.json()["answer"], "You are learning Redis.")
+        self.generate.assert_not_called()
         self.assertEqual(self.delay.call_count, 2)
+
+    def test_retry_replays_one_complete_turn_and_checks_owner(self):
+        doc = self.study_document()
+        req = {"question": "Summarize", "document_id": doc, "request_id": str(uuid4())}
+        first = self.client.post("chat", json=req).json()
+        cid = first["conversation_id"]
+        with patch("app.chat.router.agent_service.run", side_effect=AssertionError):
+            self.assertEqual(self.client.post("chat", json=req).json(), first)
+            conflict = self.client.post("chat", json={**req, "question": "Quiz me"})
+            self.assertEqual(conflict.status_code, 409)
+        saved = self.client.get(f"conversations/{cid}").json()["messages"]
+        self.assertEqual([m["role"] for m in saved], ["user", "assistant"])
+        self.assertEqual(saved[1]["sources"], first["sources"])
+        self.assertNotIn("request_key", saved[1])
+        self.assertNotIn("study_data", saved[1])
+        self.login(2)
+        self.assertEqual(self.client.post("chat", json=req).status_code, 404)
+        self.assertEqual(
+            self.client.post(
+                "chat", json={"question": "Explain Q2", "conversation_id": cid}
+            ).status_code,
+            404,
+        )
+        self.assertEqual(self.client.get("conversations").json(), [])
+
+    def test_failed_turn_leaves_no_new_chat_or_scope_change(self):
+        from app.agent.schemas import ToolResult
+
+        doc = self.study_document()
+        cid = self.client.post("chat", json={"question": "Study plan"}).json()[
+            "conversation_id"
+        ]
+        with patch(
+            "app.chat.router.agent_service.run",
+            return_value={"results": [ToolResult("generate", False)], "metadata": {}},
+        ):
+            for thread in (None, cid):
+                result = self.client.post(
+                    "chat",
+                    json={
+                        "question": "Why does TCP retransmit packets?",
+                        "conversation_id": thread,
+                        "document_id": doc,
+                    },
+                )
+                self.assertEqual(result.status_code, 502)
+        self.assertEqual(len(self.client.get("conversations").json()), 1)
+        saved = self.client.get(f"conversations/{cid}").json()
+        self.assertIsNone(saved["document_id"])
+        self.assertEqual(len(saved["messages"]), 2)
+
+    def test_practice_history_and_numbered_followups(self):
+        from app.models import DocumentChunk
+
+        doc = self.study_document()
+        with self.sessions() as db:
+            db.query(DocumentChunk).filter_by(document_id=doc).update(
+                {
+                    "content": (
+                        "TCP delivers ordered data over connections. "
+                        "UDP sends datagrams without delivery guarantees. "
+                        "DNS resolves domain names into addresses. "
+                        "ARP maps network addresses to hardware addresses. "
+                        "DHCP distributes network configuration to hosts."
+                    )
+                }
+            )
+            db.commit()
+        for question, kind, followup, field in [
+            ("Quiz me", "quiz", "Explain question 2", "explanation"),
+            ("Flashcards", "flashcards", "Show card #2", "answer"),
+        ]:
+            data = self.client.post(
+                "chat", json={"question": question, "document_id": doc}
+            ).json()
+            cid = data["conversation_id"]
+            saved = self.client.get(f"conversations/{cid}").json()["messages"][-1]
+            self.assertEqual(saved[kind], data[kind])
+            req = {"question": followup, "conversation_id": cid}
+            answer = self.client.post("chat", json=req).json()["answer"]
+            self.assertIn(saved[kind][1][field], answer)
+            invalid = self.client.post(
+                "chat", json={**req, "question": followup.replace("2", "0")}
+            )
+            self.assertIn("1 to 5", invalid.json()["answer"])
+            detached = self.client.post("chat", json={**req, "document_id": None})
+            self.assertIn("couldn't find", detached.json()["answer"])
+        self.generate.assert_not_called()
+        self.delay.assert_not_called()
+
+    def test_semantic_hits_use_one_owned_ranked_lookup(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from sqlalchemy import event
+
+        from app.models import DocumentChunk
+        from app.services.retrieval_service import RetrievalService
+
+        doc = self.study_document(n=3)
+        self.study_document(user=2)
+        self.study_document(status="FAILED")
+        self.study_document()
+        search = RetrievalService()
+        search.embedding_service = Mock()
+        search.qdrant_service = Mock()
+        with self.sessions() as db:
+            ids = [i for (i,) in db.query(DocumentChunk.id).order_by(DocumentChunk.id)]
+            search.qdrant_service.search.return_value = [
+                SimpleNamespace(payload={"chunk_id": ids[i]}, score=score)
+                for i, score in [
+                    (2, 0.99),
+                    (3, 0.98),
+                    (4, 0.97),
+                    (5, 0.96),
+                    (0, 0.95),
+                    (2, 0.94),
+                    (1, 0.01),
+                ]
+            ]
+            queries = []
+            event.listen(
+                db.connection(),
+                "before_cursor_execute",
+                lambda *args: queries.append(args[2]),
+            )
+            hits = search.search(db, "protocol", 1, doc, top_k=7)
+            self.assertEqual(len(queries), 1)
+            self.assertEqual(
+                [(h["chunk_index"], h["score"]) for h in hits], [(2, 0.99), (0, 0.95)]
+            )
+
+    def test_document_followup_reuses_verified_passages(self):
+        doc = self.study_document(n=20)
+        first = self.client.post(
+            "chat", json={"question": "Summarize", "document_id": doc}
+        ).json()
+        cid = first["conversation_id"]
+        self.generate.return_value = "The protocol delivers data in order."
+        request = {
+            "question": "Explain that more simply",
+            "conversation_id": cid,
+            "top_k": 1,
+        }
+        with patch("app.chat.router.agent_service.run", side_effect=AssertionError):
+            result = self.client.post("chat", json=request).json()
+            self.assertEqual(result["sources"], first["sources"][:1])
+            self.assertEqual(result["steps"][0]["tool"], "follow_up")
+            self.assertIn("ordered delivery", self.generate.call_args.args[0])
+            self.assertEqual(self.generate.call_args.kwargs["max_tokens"], 180)
+            self.generate.side_effect = TimeoutError()
+            shorter = self.client.post(
+                "chat", json={**request, "question": "Make it shorter"}
+            ).json()
+            self.assertIn("original excerpts", shorter["answer"])
+            self.assertEqual(shorter["sources"], result["sources"])
+            self.assertEqual(self.generate.call_count, 2)
+        self.delay.assert_not_called()
+
+    def test_followups_stop_at_missing_sources_and_scope_changes(self):
+        from app.models import DocumentChunk
+
+        doc = self.study_document()
+
+        def summarize():
+            return self.client.post(
+                "chat", json={"question": "Summarize", "document_id": doc}
+            ).json()["conversation_id"]
+
+        changed = summarize()
+        deleted = summarize()
+        with self.sessions() as db:
+            db.query(DocumentChunk).filter_by(document_id=doc).delete()
+            db.commit()
+        for params, phrase in [
+            ({}, "Which topic"),
+            ({"conversation_id": changed, "document_id": None}, "Which topic"),
+            ({"conversation_id": deleted}, "unavailable"),
+        ]:
+            data = self.client.post(
+                "chat", json={"question": "Explain that", **params}
+            ).json()
+            self.assertIn(phrase, data["answer"])
+            self.assertEqual(data["sources"], [])
+        self.generate.assert_not_called()
+        self.delay.assert_not_called()
+
+    def test_fast_acknowledgement_keeps_memory_dispatch_idempotent(self):
+        request = {"question": "I am learning Redis.", "request_id": str(uuid4())}
+        with patch("app.chat.router.agent_service.run", side_effect=AssertionError):
+            for _ in range(2):
+                result = self.client.post("chat", json=request).json()
+                self.assertEqual(result["steps"][0]["tool"], "acknowledge")
+                self.assertNotIn("saved", result["answer"])
+        self.generate.assert_not_called()
+        self.delay.assert_called_once_with(user_id=1, user_message=request["question"])
+
+    def test_mixed_requests_are_not_silently_acknowledged(self):
+        from app.chat.followup import personal_statement
+
+        for question in (
+            "I prefer Java. Why?",
+            "I am studying Redis, explain caching",
+            "What is my preference? I prefer Rust.",
+            "I am learning SQL and need help",
+            "I am learning Redis. Quiz me",
+            "I am learning TCP, can you summarize it?",
+        ):
+            self.assertFalse(personal_statement(question))
+
+    def test_learning_recall_excludes_proficiency_before_tracking(self):
+        known = self.store("I am skilled in Python.")
+        current = self.store("I am currently studying operating systems.")
+        for dynamic in (False, True):
+            with patch.object(settings, "MEMORY_DYNAMIC_ALLOCATION", dynamic):
+                result = self.client.post(
+                    "chat", json={"question": "What am I studying?"}
+                )
+                self.assertEqual(result.status_code, 200, result.text)
+                self.assertEqual(
+                    result.json()["answer"], "You are learning operating systems."
+                )
+        with self.sessions() as db:
+            self.assertEqual(db.get(Memory, known).access_count, 0)
+            self.assertEqual(db.get(Memory, current).access_count, 2)
+        self.client.post("chat", json={"question": "What are my skills?"})
+        self.assertIn("Python", self.generate.call_args.args[0])
+
+    def test_multi_topic_recall_and_focused_question(self):
+        self.store("I am learning Redis for caching.")
+        self.store("I am studying networking.")
+        self.generate.reset_mock()
+        result = self.client.post(
+            "chat", json={"question": "What am I learning?"}
+        ).json()
+        self.assertIn("Redis for caching", result["answer"])
+        self.assertIn("networking", result["answer"])
+        self.generate.assert_not_called()
+        self.client.post("chat", json={"question": "What am I learning for caching?"})
+        self.generate.assert_called_once()
+
+    def test_bulk_chunk_ids_match_vectors_across_insert_batches(self):
+        from app.models import DocumentChunk
+        from sqlalchemy import event
+
+        doc = self.study_document()
+        chunks = [f"chunk {i}" for i in range(1011)]
+        calls = []
+
+        def count(conn, cursor, sql, *args):
+            if "INSERT INTO" in sql:
+                calls.append(1)
+
+        engine = self.sessions.kw["bind"]
+        event.listen(engine, "before_cursor_execute", count)
+        self.addCleanup(event.remove, engine, "before_cursor_execute", count)
+        with (
+            patch.object(tasks, "extract_text", return_value="text"),
+            patch.object(tasks, "chunk_text", return_value=chunks),
+            patch.object(tasks, "EmbeddingService") as enc,
+            patch.object(tasks, "QdrantService") as vectors,
+        ):
+            enc.return_value.embed_texts.side_effect = lambda texts: [
+                int(t.split()[1]) for t in texts
+            ]
+            tasks.process_document.run(doc)
+        self.assertLess(len(calls), 10)
+        with self.sessions() as db:
+            saved = {
+                row.id: row.content
+                for row in db.query(DocumentChunk).filter_by(document_id=doc)
+            }
+        sent = {}
+        for call in vectors.return_value.upsert_chunks.call_args_list:
+            _, rows, values = call.args
+            for row, value in zip(rows, values, strict=True):
+                self.assertEqual(value, row.chunk_index)
+                sent[row.id] = chunks[value]
+        self.assertEqual(len(sent), len(chunks))
+        self.assertEqual(sent, saved)
+
+    def test_empty_learning_recall_skips_model(self):
+        self.store("I am skilled in Java.")
+        self.generate.reset_mock()
+        response = self.client.post("chat", json={"question": "What am I learning?"})
+        self.assertIn("matching active memory", response.json()["answer"])
+        self.generate.assert_not_called()
+
+    def test_compare_and_rewrite_use_both_questions_after_intermediate_turn(self):
+        from app.services.retrieval_service import RetrievalService
+
+        first, second = self.study_document(), self.study_document()
+        with self.sessions() as db:
+            sources = [
+                RetrievalService().get_all_user_chunks(db, 1, key)
+                for key in (first, second)
+            ]
+        self.generate.return_value = "An answer from the document."
+        with patch.object(RetrievalService, "search", side_effect=sources) as search:
+            cid = None
+            for question in (
+                "What is TCP?",
+                "How does it work?",
+                "What is UDP?",
+                "Compare them",
+                "Make it shorter",
+            ):
+                response = self.client.post(
+                    "chat", json={"question": question, "conversation_id": cid}
+                )
+                self.assertEqual(response.status_code, 200, response.text)
+                data = response.json()
+                cid = data["conversation_id"]
+                if question in ("Compare them", "Make it shorter"):
+                    prompt = self.generate.call_args.args[0]
+                    self.assertIn("What is TCP?", prompt)
+                    self.assertIn("What is UDP?", prompt)
+                    self.assertEqual(
+                        {s["document_id"] for s in data["sources"]}, {first, second}
+                    )
+            self.assertEqual(search.call_count, 2)
+
+    def test_comparison_does_not_cross_scope_or_memory_turn(self):
+        doc = self.study_document()
+        for middle in (
+            {"question": "Summarize", "document_id": None},
+            {"question": "I am learning Redis."},
+        ):
+            cid = self.client.post(
+                "chat", json={"question": "Summarize", "document_id": doc}
+            ).json()["conversation_id"]
+            self.client.post("chat", json={**middle, "conversation_id": cid})
+            result = self.client.post(
+                "chat", json={"question": "Compare them", "conversation_id": cid}
+            ).json()
+            self.assertEqual(result["sources"], [])
+            self.assertIn("two topics", result["answer"])
+        self.generate.assert_not_called()
+
+
+class ModelTimingTest(unittest.TestCase):
+    def test_ollama_timings_and_generation_limit(self):
+        from app.services.llm_service import LLMService
+
+        with patch("app.services.llm_service.urlopen") as send:
+            send.return_value.__enter__.return_value.read.return_value = json.dumps(
+                {
+                    "response": "Answer",
+                    "load_duration": 12000000,
+                    "prompt_eval_duration": 2000000,
+                    "eval_duration": 41000000,
+                }
+            ).encode()
+            model = LLMService()
+            self.assertEqual(
+                model.generate("question", max_tokens=320, timeout=90), "Answer"
+            )
+            self.assertEqual(model.last_usage["load_ms"], 12)
+            self.assertEqual(model.last_usage["prompt_ms"], 2)
+            self.assertEqual(model.last_usage["generation_ms"], 41)
+            self.assertEqual(
+                json.loads(send.call_args.args[0].data)["options"]["num_predict"], 320
+            )

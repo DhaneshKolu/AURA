@@ -1,25 +1,24 @@
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.agent.service import AgentService
 from app.auth.dependencies import get_current_user
+from app.chat.followup import local_turn
+from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
+from app.chat.turns import replay, request_key, study_data
+from app.core.profiler import logger, profile
 from app.database.session import get_db
-
 from app.models.conversation import Conversation
+from app.models.document import Document
 from app.models.message import Message
 from app.models.user import User
-from app.models.document import Document
-
-from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
-
-from app.agent.service import AgentService
-from app.core.profiler import profile, logger
-
-from app.workers.tasks import process_memory
 from app.services.memory_eligibility import MemoryEligibilityService
+from app.workers.tasks import process_memory
 
 router = APIRouter(
     prefix="/chat",
@@ -64,6 +63,10 @@ async def chat(
     # Normalize document ID
     # --------------------------------------------------
 
+    user_id = current_user.id
+    previous = replay(db, user_id, request)
+    if previous:
+        return previous
     document_id = request.document_id
 
     if document_id == 0:
@@ -104,52 +107,21 @@ async def chat(
             conversation = None
 
     # --------------------------------------------------
-    # Create new conversation
-    # --------------------------------------------------
-
-    if conversation is None:
-        with profile("chat.conversation_create"):
-            conversation = Conversation(
-                user_id=current_user.id,
-                document_id=document_id,
-                title=request.question[:255],
-            )
-
-            db.add(conversation)
-            db.commit()
-            db.refresh(conversation)
-
-    # --------------------------------------------------
-    # Save user message
-    # --------------------------------------------------
-
-    with profile("chat.save_user_message"):
-        if "document_id" in request.model_fields_set:
-            conversation.document_id = document_id
-        else:
-            document_id = conversation.document_id
-        user_message = Message(
-            conversation_id=conversation.id,
-            role="user",
-            content=request.question,
-        )
-
-        conversation.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
-        db.add(user_message)
-        db.commit()
-
-    # --------------------------------------------------
-    # Run Agent
-    # --------------------------------------------------
+    if request.conversation_id is not None and conversation is None:
+        raise HTTPException(404, "Conversation not found.")
+    if conversation and "document_id" not in request.model_fields_set:
+        document_id = conversation.document_id
 
     with profile("chat.agent_execution"):
-        agent_result = await agent_service.run(
-            db=db,
-            user_id=current_user.id,
-            query=request.question,
-            document_id=document_id,
-            top_k=request.top_k,
-        )
+        agent_result = await local_turn(db, conversation, document_id, request)
+        if agent_result is None:
+            agent_result = await agent_service.run(
+                db=db,
+                user_id=user_id,
+                query=request.question,
+                document_id=document_id,
+                top_k=request.top_k,
+            )
 
     final = agent_result["results"][-1]
     if not final.success:
@@ -185,26 +157,72 @@ async def chat(
     )
 
     # --------------------------------------------------
-    # Save assistant message
-    # --------------------------------------------------
+    # Commit the complete pair only after validation, including for new chats.
+    try:
+        if conversation is None:
+            conversation = Conversation(user_id=user_id, title=request.question[:255])
+            db.add(conversation)
+            db.flush()
+        conversation.document_id = document_id
+        conversation.updated_at = datetime.now(UTC).replace(tzinfo=None)
+        # Build response
+        # --------------------------------------------------
 
-    with profile("chat.save_assistant_message"):
-        assistant_message = Message(
-            conversation_id=conversation.id,
-            role="assistant",
-            content=answer,
+        with profile("chat.response_construction"):
+            response = ChatResponse(
+                flashcards=final.data.get("flashcards") if final.success else None,
+                quiz=final.data.get("quiz") if final.success else None,
+                conversation_id=conversation.id,
+                answer=answer,
+                steps=[
+                    {
+                        "tool": r.tool_name,
+                        "duration_ms": round(r.execution_time_ms, 2),
+                        "load_ms": r.metadata.get("load_ms"),
+                        "prompt_ms": r.metadata.get("prompt_ms"),
+                        "generation_ms": r.metadata.get("generation_ms"),
+                        "selected": r.metadata.get("selected_count"),
+                        "chars": r.metadata.get("context_chars"),
+                        "budget": r.metadata.get("context_budget"),
+                    }
+                    for r in agent_result["results"]
+                ],
+                sources=[ChatSource(**source) for source in sources],
+            )
+
+        # --------------------------------------------------
+        db.add_all(
+            [
+                Message(
+                    conversation_id=conversation.id,
+                    role="user",
+                    content=request.question,
+                ),
+                Message(
+                    conversation_id=conversation.id,
+                    role="assistant",
+                    content=answer,
+                    request_key=request_key(user_id, request),
+                    study_data=study_data(response, request, document_id),
+                ),
+            ]
         )
-
-        db.add(assistant_message)
         db.commit()
+    except IntegrityError:
+        db.rollback()
+        previous = replay(db, user_id, request)
+        if previous:
+            return previous
+        raise
 
-    # --------------------------------------------------
     # Memory eligibility evaluation
     # --------------------------------------------------
 
     with profile("chat.memory_eligibility"):
         should_process_memory = final.tool_name not in {
             "study_plan",
+            "review",
+            "follow_up",
             "summarize",
             "quiz",
             "flashcards",
@@ -218,7 +236,7 @@ async def chat(
         try:
             with profile("chat.memory_task_dispatch"):
                 memory_task = process_memory.delay(
-                    user_id=current_user.id,
+                    user_id=user_id,
                     user_message=request.question,
                 )
 
@@ -232,29 +250,6 @@ async def chat(
 
     else:
         logger.info("[MEMORY] Skipped by eligibility filter")
-    # --------------------------------------------------
-    # Build response
-    # --------------------------------------------------
-
-    with profile("chat.response_construction"):
-        response = ChatResponse(
-            flashcards=final.data.get("flashcards") if final.success else None,
-            quiz=final.data.get("quiz") if final.success else None,
-            conversation_id=conversation.id,
-            answer=answer,
-            steps=[
-                {
-                    "tool": r.tool_name,
-                    "duration_ms": round(r.execution_time_ms, 2),
-                    "selected": r.metadata.get("selected_count"),
-                    "chars": r.metadata.get("context_chars"),
-                    "budget": r.metadata.get("context_budget"),
-                }
-                for r in agent_result["results"]
-            ],
-            sources=[ChatSource(**source) for source in sources],
-        )
-
     # --------------------------------------------------
     # Total handler duration
     # --------------------------------------------------

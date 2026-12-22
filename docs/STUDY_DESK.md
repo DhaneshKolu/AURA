@@ -1,6 +1,45 @@
 # AURA study desk handoff
 
-Branch `phase2/performance-optimization`. Pull it, restart FastAPI and the Celery worker, then refresh Vite. No new schema migration. Use the same version in both processes.
+Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and run `python -m alembic upgrade head` before starting the updated API. Restart FastAPI and the Celery worker at the same revision and rebuild or refresh the frontend. Migration `f04c70be8012` adds two nullable message columns and a unique request index. Downgrading removes saved practice data and retry identifiers but keeps message text.
+
+## Optional background encoder loading
+
+With MiniLM cached, set `EMBEDDING_WARMUP=true` in the project root `.env` and restart the API and solo Celery worker. Both start their own cache-only load in a background thread. Each process keeps its own model and consumes memory. Leave this off for services that never need vectors. Prefork workers retain on-demand loading. For laptop measurements, use one Uvicorn process without auto-reload and keep both services running.
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:8000/api/v1/health/encoder
+```
+
+The endpoint reports only the API process. It never forces initialization. Idle means loading has not started. During loading, a semantic query can still wait for the shared model. Ready means weights are loaded. The first encode may still incur a small initialization cost. Failed warmup leaves the usual on-demand retry available, including online fallback for missing files. Check worker logs separately. Overall process startup cost remains, but non-vector actions can run during the import. Running the model benchmark starts a different Python process and cannot verify API reuse.
+
+## Multi-turn checks
+
+Ask “What is TCP?”, “How does it work?”, “What is UDP?”, “Compare them”, then “Make it shorter” in a single chat with a networking document. AURA reads up to eight consecutive question and answer pairs. Each previous question is limited to 220 characters. Comparisons alternate sources from the last two independent document answers. Use a retrieval depth of at least two. A scope change, missing references or an intervening memory exchange stops the chain. The assistant asks for context if it cannot resolve the reference. This handles explicit follow-up phrases, not arbitrary pronouns.
+
+“What am I studying?” filters active skills for first-person learning or studying statements before ranking and updating access counts. “What are my skills?” still includes proficiencies. An empty memory lookup skips generation. For ordinary generated answers the model request is limited to 320 output tokens with a 90-second socket timeout. Model quizzes use a 75-second timeout. Check Timing breakdown after an AI answer for model load, prompt processing and generation times. These are Ollama-reported components of the step and should not be added to its total.
+
+## Contextual follow-ups
+
+After a document answer or summary, use Explain simply or Shorten, or ask “Explain that in more detail”. The latest assistant turn must have source references and match the current file selection. AURA checks the passages again, sends at most four 850-character excerpts and 450 characters of the last answer to Ollama, and requests up to 180 output tokens with a 35-second request timeout. On model failure it displays excerpts. Missing references or a scope change prompt a clarification. New topic questions still go through normal retrieval.
+
+Short personal statements recognized by the rule-based memory extractor, such as “I am learning Redis”, receive an immediate acknowledgement. Background processing still decides what gets stored. Check Memories to verify storage. Acknowledgement alone does not confirm that the worker ran.
+
+In an earlier 15-request SQLite test per action with unique request IDs and simulated generation and queue dispatch, median API times were 4.60 ms for follow-ups and 3.88 ms for acknowledgements. Follow-ups made one generation call each and no memory submissions. Acknowledgements made zero generation calls and one queue submission each. Neither path called vector search. These figures exclude actual model and worker time. Chromium checks with simulated API responses covered both buttons at 1366 and 390 pixels, including after refresh.
+
+## Resume and retry
+
+- Send “Quiz me”, refresh the conversation and answer a question. Ask “Explain question 2” or “Show card 3” after a deck. These requests read the most recent matching activity within ten assistant turns, stopping at a change in file scope or legacy message. They show the saved explanation without model inference. Quiz progress and checked tasks reset on refresh.
+- New answers retain quiz options, flashcards, timings and passage references. History resolves references against currently available owned files. Older answers remain readable as text. A deleted or unavailable passage can be missing from history.
+- Stop waiting cancels the browser request. The server may still finish. Retry reuses the same UUID and request body in the open desk. Repeated requests can compute concurrently but only one complete pair is saved. A changed request with a reused UUID returns 409. Clients omitting `request_id` do not get deduplication.
+- A failed tool returning an HTTP error leaves the conversation and file selection unchanged in storage. A stale or inaccessible conversation ID returns 404.
+
+## Verification on this branch
+
+378 tests passed on SQLite and disposable PostgreSQL. The migration was upgraded, downgraded one revision and reapplied. A ranked semantic search test checks that multiple matches require one SQL lookup including file and owner checks. Chromium checks at 1366 and 390 pixels used simulated API responses for stop, retry, reload and quiz interaction.
+
+In an earlier synthetic benchmark, the 10 MiB PostgreSQL run took 2.85 seconds to index. Median summary, quiz, flashcards and plan times were 23.74, 26.53, 21.46 and 21.64 ms respectively. These ten-request samples omit live inference and browser round trips. The harness sends requests without retry IDs. Timings vary across hosts.
+
+The isolated adaptive ranking evaluation used 15 synthetic questions, lexical vectors and stubbed generation. Mean recall at the requested depth across 14 positive cases was 0.643 for the baseline and 1.000 for adaptive ranking. Both correctly abstained on the single empty case. Dynamic allocation was disabled for that comparison. The separate allocation benchmark placed the target first in all 12 configurations up to 1,000 candidates. These results measure retrieval only. They do not establish model answer quality or production latency.
 
 ## Try this in a fresh session
 
@@ -16,14 +55,17 @@ Run from the project root with the backend virtual environment active and the us
 
 ```powershell
 python -m unittest discover -s tests
+python -m evaluation.evaluate_adaptive
+python -m evaluation.evaluate_allocation
 python -m evaluation.stress_study
 python -m evaluation.stress_study --live
+python -m evaluation.stress_study --models-only
 npm --prefix frontend run build
 ```
 
-The stress run generates repetitive networking text at 1 KiB, 1 MiB and 10 MiB and checks rejection one byte over the limit. It sends ten requests per action per size using the FastAPI test client. It uses synthetic vectors, embedded Qdrant, an inline worker and a stub model. The four fast actions assert zero generation calls. The live flag additionally probes local MiniLM startup and batch inference, two Ollama summaries and a short recall prompt separately. It does not run 10 MiB through the live model. The first model load may download uncached weights.
+The stress run generates repetitive networking text at 1 KiB, 1 MiB and 10 MiB and checks rejection one byte over the limit. It sends ten requests per action per size using the FastAPI test client. It uses synthetic vectors, embedded Qdrant, an inline worker and a stub model. The four fast actions assert zero generation calls. The API check for “What am I learning?” asserts the stored Redis answer with no generation. The live flag additionally probes MiniLM startup and batch inference and two Ollama summaries. Use --models-only to run just these model probes. Encoder breakdown separates dependency import, cache miss if applicable, and model loading. Same-process reuse measures a second wrapper around the initialized encoder. A fresh process has its own cache in memory. Summary components show Ollama load, prompt and generation times when successful. It does not run 10 MiB through the live model. The first model load may download uncached weights.
 
-## Measured in the disposable development environment
+## Earlier measurements at `a0f8619`
 
 | 10 MiB, PostgreSQL | Observed |
 |---|---:|
@@ -44,6 +86,6 @@ A separate isolated PostgreSQL, Redis and solo Celery test with embedded Qdrant 
 
 - Measure cold and warm latency on the intended laptop and real PDFs. The original 32-second search trace lacks component timings for that specific request. Inspect embedding initialization, Qdrant connection and generation separately.
 - Evaluate answer quality on diverse held-out notes. Add OCR or clearly mark scanned files. Test CPU and memory pressure with several simultaneous uploads.
-- History currently stores readable answer text. Source panels, quiz state and checked tasks are session-only. Follow-ups reuse the file scope. They do not automatically pass the whole transcript to the model.
+- Evaluate broader conversational follow-ups. Numbered practice references are supported, but general questions do not automatically pass prior turns to the model.
 - Verify attachment retention expectations. Deleting a document cascades to conversations currently linked to that document. Detach and send a message first to keep a thread.
-- A single solo worker can delay new memory jobs behind long indexing tasks. Test separate queues under sustained load. Add cancellation and retry controls with idempotent message writes.
+- A single solo worker can delay new memory jobs behind long indexing tasks. Test separate queues under sustained load. Server-side cancellation and deduplication of concurrent inference remain open.

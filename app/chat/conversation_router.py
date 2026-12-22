@@ -1,13 +1,13 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user
+from app.chat.turns import history
 from app.database.session import get_db
 from app.models.conversation import Conversation
 from app.models.message import Message
 from app.models.user import User
-
 
 router = APIRouter(
     prefix="/conversations",
@@ -19,6 +19,7 @@ router = APIRouter(
 # GET ALL CONVERSATIONS
 # =========================================================
 
+
 @router.get("")
 def get_conversations(
     document_id: int | None = None,
@@ -26,20 +27,12 @@ def get_conversations(
     current_user: User = Depends(get_current_user),
 ):
 
-    query = select(Conversation).where(
-        Conversation.user_id == current_user.id
-    )
+    query = select(Conversation).where(Conversation.user_id == current_user.id)
 
     if document_id is not None:
-        query = query.where(
-            Conversation.document_id == document_id
-        )
+        query = query.where(Conversation.document_id == document_id)
 
-    conversations = db.scalars(
-        query.order_by(
-            Conversation.updated_at.desc()
-        )
-    ).all()
+    conversations = db.scalars(query.order_by(Conversation.updated_at.desc())).all()
 
     return conversations
 
@@ -47,6 +40,7 @@ def get_conversations(
 # =========================================================
 # GET ONE CONVERSATION
 # =========================================================
+
 
 @router.get("/{conversation_id}")
 def get_conversation(
@@ -70,12 +64,8 @@ def get_conversation(
 
     messages = db.scalars(
         select(Message)
-        .where(
-            Message.conversation_id == conversation.id
-        )
-        .order_by(
-            Message.created_at.asc()
-        )
+        .where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at.asc(), Message.id.asc())
     ).all()
 
     return {
@@ -85,13 +75,14 @@ def get_conversation(
         "title": conversation.title,
         "created_at": conversation.created_at,
         "updated_at": conversation.updated_at,
-        "messages": messages,
+        "messages": list(history(db, current_user.id, messages)),
     }
 
 
 # =========================================================
 # DELETE ONE CONVERSATION
 # =========================================================
+
 
 @router.delete(
     "/{conversation_id}",
@@ -119,12 +110,12 @@ def delete_conversation(
     db.delete(conversation)
     db.commit()
 
-    return None
 
 
 # =========================================================
 # DELETE ALL CONVERSATIONS
 # =========================================================
+
 
 @router.delete(
     "",
@@ -136,14 +127,10 @@ def delete_all_conversations(
 ):
 
     conversations = db.scalars(
-        select(Conversation).where(
-            Conversation.user_id == current_user.id
-        )
+        select(Conversation).where(Conversation.user_id == current_user.id)
     ).all()
 
     for conversation in conversations:
         db.delete(conversation)
 
     db.commit()
-
-    return None

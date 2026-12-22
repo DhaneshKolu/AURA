@@ -16,12 +16,11 @@ from test_memory_flow import MemoryFlow, tasks
 def live_probe():
     """Separate the cost of inference from repeatable database measurements."""
     from app.services.embedding_service import EmbeddingService
-    from app.services.llm_service import LLMService
     from app.agent.tools.summarization import SummarizationTool
     from app.agent.schemas import ToolContext
     import asyncio
 
-    print("Live local models · synthetic text only", flush=True)
+    print("Live local models - synthetic text only", flush=True)
     passages = [
         "TCP delivers ordered data over connections. UDP sends datagrams without delivery guarantees. DNS resolves domain names into addresses. "
         * 7,
@@ -31,6 +30,11 @@ def live_probe():
     t = perf_counter()
     encoder = EmbeddingService()
     print("Encoder startup ms", round((perf_counter() - t) * 1000, 2), flush=True)
+    print("Encoder breakdown", encoder.startup, flush=True)
+    t = perf_counter()
+    reused = EmbeddingService()
+    assert reused.model is encoder.model
+    print("Same-process reuse ms", round((perf_counter() - t) * 1000, 3), flush=True)
     for n in [1, 32, 32]:
         t = perf_counter()
         vectors = encoder.embed_texts([passages[i % 2] for i in range(n)])
@@ -56,20 +60,7 @@ def live_probe():
             flush=True,
         )
         print(answer.data["summary"])
-    model = LLMService()
-    t = perf_counter()
-    print(
-        model.generate(
-            "Memory: I am learning Redis. What am I learning? Answer briefly.",
-            max_tokens=50,
-            timeout=45,
-        )
-    )
-    print(
-        "Recall generation only ms",
-        round((perf_counter() - t) * 1000, 2),
-        model.last_usage,
-    )
+        print("Summary components", answer.metadata, flush=True)
 
 
 def main():
@@ -201,11 +192,16 @@ def main():
                 for m in client.get("memories").json()
             ]
         )
-        suite.generate.return_value = "You are learning Redis."
+        suite.generate.reset_mock()
+        suite.generate.side_effect = AssertionError(
+            "Unexpected generation during direct recall"
+        )
         start = perf_counter()
         result = client.post("chat", json={"question": "What am I learning?"}).json()
         print("Recall ms", round((perf_counter() - start) * 1000, 2), result["steps"])
-        assert "Redis" in suite.generate.call_args.args[0]
+        suite.generate.assert_not_called()
+        assert result["answer"] == "You are learning Redis.", result["answer"]
+        print("Chat recall (no generation)", result["answer"])
     finally:
         suite.doCleanups()
 
@@ -217,7 +213,13 @@ if __name__ == "__main__":
         action="store_true",
         help="Also time MiniLM and Ollama separately on synthetic passages.",
     )
+    parser.add_argument(
+        "--models-only",
+        action="store_true",
+        help="Time MiniLM and two Ollama summaries without the database stress run",
+    )
     args = parser.parse_args()
-    main()
-    if args.live:
+    if not args.models_only:
+        main()
+    if args.live or args.models_only:
         live_probe()

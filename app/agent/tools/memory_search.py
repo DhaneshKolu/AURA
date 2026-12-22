@@ -1,5 +1,7 @@
 import logging
 
+from starlette.concurrency import run_in_threadpool
+
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.memory_intent import MemoryIntentService
@@ -22,7 +24,10 @@ class MemorySearchTool(AgentTool):
 
     async def execute(self, context: ToolContext) -> ToolResult:
         try:
-            data, metadata = MemoryRecall(context.metadata["db"]).recall(
+            # Semantic recall can wait for an encoder shared with startup.
+            # Keep synchronous database and inference work off the ASGI loop.
+            data, metadata = await run_in_threadpool(
+                MemoryRecall(context.metadata["db"]).recall,
                 context.user_id,
                 context.query,
                 context.top_k,
