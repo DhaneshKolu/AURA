@@ -14,11 +14,19 @@ STYLE = re.compile(
 )
 
 
+def opt_out(query):
+    return bool(
+        re.search(
+            r"\b(?:without (?:using )?(?:my )?(?:personalization|memor(?:y|ies)|preferences)|documents? only|(?:ignore|do not use|don.t use) my (?:saved |personal )?(?:context|profile|preferences|memor(?:y|ies)))\b",
+            query,
+            re.I,
+        )
+    )
+
+
 def task_filter(query):
-    if re.search(
-        r"\b(?:without (?:my )?(?:personalization|memory|preferences)|documents? only|ignore my)\b",
-        query,
-    ):
+    query = query.casefold()
+    if opt_out(query):
         return None
     if not re.search(
         r"\b(?:explain|teach|show|solve|describe|compare|write|adapt|relate|illustrate|using|based on)\b",

@@ -1,5 +1,12 @@
+import { InlinePlan } from "./GoalSessions";
+import api from "../../api/client";
 import { useState, useRef, useEffect } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import {
   ArrowUp,
   Paperclip,
@@ -38,7 +45,7 @@ const followUps = [
   ["Quiz on this", "Quiz me on that"],
   ["Cards from this", "Make flashcards from this"],
 ];
-function Answer({ message, onFollowUp }) {
+function Answer({ message, onFollowUp, goal, onSave }) {
   const [copy, setCopy] = useState("Copy");
   const [done, setDone] = useState([]);
   const plan = message.content.includes("day study plan · ");
@@ -64,7 +71,11 @@ function Answer({ message, onFollowUp }) {
       </div>
       {message.quiz?.length ? (
         <>
-          <Practice questions={message.quiz} />
+          <Practice
+            questions={message.quiz}
+            messageId={message.message_id}
+            attempt={message.attempt}
+          />
           <small>
             Ask “Explain question {message.quiz.length > 1 ? 2 : 1}” to review
             an answer.
@@ -85,7 +96,9 @@ function Answer({ message, onFollowUp }) {
             </details>
           ))}
         </div>
-      ) : plan ? (
+      ) : message.goal_id && plan && goal ? (
+        <InlinePlan goal={goal} onSave={onSave} />
+      ) : plan && !message.goal_id ? (
         <div className="schedule">
           {message.content.split("\n").map((line, i) =>
             line.startsWith("Day ") ? (
@@ -110,6 +123,17 @@ function Answer({ message, onFollowUp }) {
         </div>
       ) : (
         <div className="proseAnswer">{message.content}</div>
+      )}
+      {message.goal_id ? (
+        <Link className="goalLink" to={"/app/goals?goal=" + message.goal_id}>
+          Open saved plan →
+        </Link>
+      ) : (
+        plan && (
+          <Link className="goalLink" to="/app/goals?goal=new">
+            This is a sample. Set a goal to save progress →
+          </Link>
+        )
       )}
       {onFollowUp &&
         !!message.sources?.length &&
@@ -149,7 +173,12 @@ function Answer({ message, onFollowUp }) {
               {step.selected != null && (
                 <small className="block">
                   {step.selected} memories selected
-                  {step.budget != null && " · " + step.chars + " of " + step.budget + " context characters"}
+                  {step.budget != null &&
+                    " · " +
+                      step.chars +
+                      " of " +
+                      step.budget +
+                      " context characters"}
                 </small>
               )}
               {step.generation_ms != null && (
@@ -393,6 +422,19 @@ export default function StudyDesk({ first, onChange, children }) {
       }
     }
   }
+  const [goals, setGoals] = useState([]);
+  const latestGoal = messages.findLast((m) => m.goal_id)?.message_id;
+  useEffect(() => {
+    if (!latestGoal) return;
+    const c = new AbortController();
+    api
+      .get("/goals", { signal: c.signal, timeout: 12000 })
+      .then(({ data }) => setGoals(data))
+      .catch(() => {
+        if (!c.signal.aborted) setGoals([]);
+      });
+    return () => c.abort();
+  }, [latestGoal]);
   const active = messages.length > 0 || loading || failed;
   return (
     <section
@@ -432,7 +474,13 @@ export default function StudyDesk({ first, onChange, children }) {
                 </div>
               ) : (
                 <Answer
-                  key={i}
+                  key={"reply-" + (m.message_id ?? i)}
+                  goal={goals.find((g) => g.id === m.goal_id)}
+                  onSave={(updated) =>
+                    setGoals((prev) =>
+                      prev.map((g) => (g.id === updated.id ? updated : g)),
+                    )
+                  }
                   message={m}
                   onFollowUp={
                     i === messages.length - 1 &&

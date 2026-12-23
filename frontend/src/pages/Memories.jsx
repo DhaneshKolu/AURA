@@ -835,26 +835,7 @@ function Memories() {
 
                 </div>
 
-                {replacement && (
-        <p className="mt-3 text-sm">
-          Replaced {memory.superseded_at && new Date(memory.superseded_at).toLocaleDateString()} by “{replacement.content}”
-        </p>
-      )}
-      {memory.status === "CONFLICTED" && (
-        <div className="mt-3 rounded-xl border border-violet-400/40 p-3 text-sm">
-          {peers.map((peer) => <p key={peer.id}>Currently saved · {peer.content}</p>)}
-          {!peers.length && <p>Review this manually in Memories. AURA has kept this out of answers.</p>}
-          <div className="mt-3 flex flex-wrap gap-2">
-            {peers.length > 0 && peers.every(m => m.id < memory.id) && (
-              <button className="rounded-lg bg-violet-600 px-3 py-2 text-white" disabled={changing}
-                onClick={() => onDecide(memory, peers, "replace")}>Replace shown memories</button>
-            )}
-            <button className="rounded-lg border px-3 py-2" disabled={changing}
-              onClick={() => onDecide(memory, peers, "keep")}>Archive this change</button>
-          </div>
-        </div>
-      )}
-      {/* Importance */}
+                {/* Importance */}
 
                 <div className="mt-5">
 
@@ -1468,6 +1449,25 @@ function MemoryCard({
         {memory.content}
       </p>
 
+      {replacement && (
+        <p className="mt-3 text-sm">
+          Replaced {memory.superseded_at && new Date(memory.superseded_at).toLocaleDateString()} by “{replacement.content}”
+        </p>
+      )}
+      {memory.status === "CONFLICTED" && (
+        <div className="mt-3 rounded-xl border border-violet-400/40 p-3 text-sm">
+          {peers.map((peer) => <p key={peer.id}>Currently saved · {peer.content}</p>)}
+          {!peers.length && <p>Review this manually in Memories. AURA has kept this out of answers.</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {peers.length > 0 && peers.every(m => m.id < memory.id) && (
+              <button className="rounded-lg bg-violet-600 px-3 py-2 text-white" disabled={changing}
+                onClick={() => onDecide(memory, peers, "replace")}>Replace shown memories</button>
+            )}
+            <button className="rounded-lg border px-3 py-2" disabled={changing}
+              onClick={() => onDecide(memory, peers, "keep")}>Archive this change</button>
+          </div>
+        </div>
+      )}
       {/* Importance */}
 
       <div className="mt-5">

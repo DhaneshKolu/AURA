@@ -1,6 +1,8 @@
 """Local study schedule for a file, explicit subject or current learning activity."""
 
-import re
+from app.goals.conversation import parameters, plan_subject
+from app.goals.schemas import GoalCreate
+from app.goals.schedule import new_goal, describe
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolResult
 from app.models.document import Document
@@ -17,22 +19,8 @@ class StudyPlanTool(AgentTool):
     async def execute(self, context):
         db = context.metadata["db"]
         query = context.query.strip(" .!?")
-        duration = re.search(r"\b(\d{1,3})[ -]days?\b", query, re.I)
-        days = max(1, min(30, int(duration[1]))) if duration else 7
-        topic = re.search(
-            r"\b(?:plan|schedule)(?: for me)? (?:on|for|about|to study) (.+)",
-            query,
-            re.I,
-        )
-        subject = (
-            re.split(r"\s+(?:in|over|for) \d+[ -]days?", topic[1], flags=re.I)[0]
-            if topic
-            else ""
-        )
-        if re.fullmatch(
-            r"(?:me|\d+[ -]days?|my documents?|this (?:file|document))", subject, re.I
-        ):
-            subject = ""
+        days, minutes, deadline, target = parameters(query)
+        subject = plan_subject(query)
         anchors = []
         if context.document_id:
             doc = (
@@ -66,25 +54,19 @@ class StudyPlanTool(AgentTool):
                 if current:
                     subject = current
                     break
-        lines = [
-            f"{days}-day study plan · {subject[:160] or 'Choose one topic'}",
-            "Suggested pace · 45 minutes per day\n",
-        ]
-        for day in range(1, days + 1):
-            if days == 1:
-                task = "Read for 15 min, practice for 20 min and recall the key ideas for 10 min."
-            elif day == 1:
-                task = "Skim the material for 15 min. List the main topics, then try a 30 min diagnostic without notes."
-            elif day == days:
-                task = "Take a 30 min timed test. Spend 15 min correcting mistakes and marking what to revisit."
-            elif day % 3 == 0:
-                task = "Recall previous topics for 10 min. Redo missed questions for 25 min and explain one solution aloud for 10 min."
-            else:
-                task = f"Study section {day - 1 - (day - 1) // 3} for 20 min. Solve three examples for 15 min and make recall cards for 10 min."
-            if anchors and (day != days or days == 1):
-                task += " " + anchors.pop(0)
-            lines.append(f"Day {day}  ·  {task}")
-        lines.append(
-            "\nTo change the schedule, try “Create a 3-day study plan for networking”."
+        plan = new_goal(
+            context.user_id,
+            GoalCreate(
+                title=subject[:180] or "Choose one topic",
+                minutes=minutes or 45,
+                days=days,
+                deadline=deadline,
+                target=target,
+            ),
+            anchors,
         )
-        return ToolResult(self.name, True, data={"answer": "\n".join(lines)})
+        return ToolResult(
+            self.name,
+            True,
+            data={"answer": describe(plan), "goal": plan if subject else None},
+        )

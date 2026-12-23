@@ -16,6 +16,7 @@ from app.chat.conversation_router import (
     router as conversation_router
 )
 
+from app.goals.router import router as goals_router
 from app.memory.router import router as memory_router
 
 
@@ -68,3 +69,4 @@ router.include_router(
 router.include_router(
     memory_router
 )
+router.include_router(goals_router)

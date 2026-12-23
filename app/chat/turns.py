@@ -26,7 +26,9 @@ def fingerprint(request):
 
 def study_data(response, request, document_id):
     data = response.model_dump(
-        mode="json", exclude={"answer", "conversation_id", "sources"}, exclude_none=True
+        mode="json",
+        exclude={"answer", "conversation_id", "sources", "message_id"},
+        exclude_none=True,
     )
     data["refs"] = [[s.chunk_id, s.document_id, s.score] for s in response.sources]
     data["scope"] = document_id
@@ -42,6 +44,9 @@ def history(db, user_id, messages):
         data = m.study_data or {}
         yield {
             "id": m.id,
+            "message_id": m.id,
+            "goal_id": data.get("goal_id"),
+            "attempt": data.get("attempt"),
             "conversation_id": m.conversation_id,
             "role": m.role,
             "scope": data.get("scope"),

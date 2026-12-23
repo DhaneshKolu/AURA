@@ -1,3 +1,4 @@
+from app.services.personalization import opt_out
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +9,8 @@ from sqlalchemy.orm import Session
 from app.agent.service import AgentService
 from app.auth.dependencies import get_current_user
 from app.chat.followup import local_turn
+from app.goals.conversation import goal_turn
+from sqlalchemy.orm.exc import StaleDataError
 from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
 from app.chat.turns import replay, request_key, study_data
 from app.core.profiler import logger, profile
@@ -114,7 +117,11 @@ async def chat(
             )
 
     with profile("chat.agent_execution"):
-        agent_result = await local_turn(db, conversation, document_id, request)
+        agent_result = goal_turn(
+            db, user_id, conversation, document_id, request.question
+        )
+        if agent_result is None:
+            agent_result = await local_turn(db, conversation, document_id, request)
         if agent_result is None:
             if document and document.status == DocumentStatus.PROCESSING:
                 # Let the same planner decide which free-text requests need vectors.
@@ -175,6 +182,13 @@ async def chat(
             conversation = Conversation(user_id=user_id, title=request.question[:255])
             db.add(conversation)
             db.flush()
+        goal_id = final.data.get("goal_id") if final.success else None
+        if final.success and final.data.get("goal") is not None:
+            goal = final.data["goal"]
+            goal.conversation_id = conversation.id
+            db.add(goal)
+            db.flush()
+            goal_id = goal.id
         conversation.document_id = document_id
         conversation.updated_at = utc_now_naive()
         # Build response
@@ -182,6 +196,7 @@ async def chat(
 
         with profile("chat.response_construction"):
             response = ChatResponse(
+                goal_id=goal_id,
                 flashcards=final.data.get("flashcards") if final.success else None,
                 quiz=final.data.get("quiz") if final.success else None,
                 conversation_id=conversation.id,
@@ -203,23 +218,29 @@ async def chat(
             )
 
         # --------------------------------------------------
-        db.add_all(
-            [
-                Message(
-                    conversation_id=conversation.id,
-                    role="user",
-                    content=request.question,
-                ),
-                Message(
-                    conversation_id=conversation.id,
-                    role="assistant",
-                    content=answer,
-                    request_key=request_key(user_id, request),
-                    study_data=study_data(response, request, document_id),
-                ),
-            ]
-        )
+        messages = [
+            Message(
+                conversation_id=conversation.id,
+                role="user",
+                content=request.question,
+            ),
+            Message(
+                conversation_id=conversation.id,
+                role="assistant",
+                content=answer,
+                request_key=request_key(user_id, request),
+                study_data=study_data(response, request, document_id),
+            ),
+        ]
+        db.add_all(messages)
+        db.flush()
+        response.message_id = messages[-1].id
         db.commit()
+    except StaleDataError as exc:
+        db.rollback()
+        raise HTTPException(
+            409, "This plan has changed. Refresh before trying again."
+        ) from exc
     except IntegrityError:
         db.rollback()
         previous = replay(db, user_id, request)
@@ -231,14 +252,21 @@ async def chat(
     # --------------------------------------------------
 
     with profile("chat.memory_eligibility"):
-        should_process_memory = final.tool_name not in {
-            "study_plan",
-            "review",
-            "follow_up",
-            "summarize",
-            "quiz",
-            "flashcards",
-        } and not (metadata.get("personalize") or metadata.get("fact_field")) and MemoryEligibilityService.should_process(request.question)
+        should_process_memory = (
+            final.tool_name
+            not in {
+                "study_plan",
+                "goal_progress",
+                "review",
+                "follow_up",
+                "summarize",
+                "quiz",
+                "flashcards",
+            }
+            and not (metadata.get("personalize") or metadata.get("fact_field"))
+            and not opt_out(request.question)
+            and MemoryEligibilityService.should_process(request.question)
+        )
 
     # --------------------------------------------------
     # Dispatch background memory processing

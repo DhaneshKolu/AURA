@@ -1,3 +1,4 @@
+import api from "../../api/client";
 import { useRef, useState } from "react";
 
 // Keep focus and the next action visible without scrolling the page behind the desk.
@@ -16,12 +17,46 @@ function focusStep(ref, showActions) {
   });
 }
 
-export default function Practice({ questions }) {
-  const [round, setRound] = useState(() => questions.map((_, i) => i));
-  const [index, setIndex] = useState(0);
-  const [missed, setMissed] = useState([]);
-  const [chosen, setChosen] = useState(null);
-  const [draft, setDraft] = useState("");
+export default function Practice({ questions, messageId, attempt }) {
+  const [round, setRound] = useState(
+    () => attempt?.round ?? questions.map((_, i) => i),
+  );
+  const answers = attempt?.answers ?? [];
+  const [index, setIndex] = useState(
+    Math.min(answers.length, round.length - 1),
+  );
+  const version = useRef(attempt?.version ?? 0);
+  const [saving, busy] = useState(false),
+    [error, fail] = useState("");
+  async function persist(action, fields = {}) {
+    if (!messageId) return true;
+    busy(true);
+    fail("");
+    try {
+      const { data } = await api.put(
+        "/goals/practice/" + messageId,
+        { version: version.current, action, ...fields },
+        { timeout: 12000 },
+      );
+      version.current = data.version;
+      return true;
+    } catch (e) {
+      const detail = e.response?.data?.detail;
+      fail(
+        typeof detail === "string"
+          ? detail
+          : "Your answer couldn’t be saved. Check your connection and retry.",
+      );
+      return false;
+    } finally {
+      busy(false);
+    }
+  }
+  const [missed, setMissed] = useState(() =>
+    answers.filter((a) => !a.correct).map((a) => a.index),
+  );
+  const [chosen, setChosen] = useState(answers[index]?.choice ?? null);
+  const [draft, setDraft] = useState(answers[index]?.choice ?? "");
   const heading = useRef(null);
   const feedback = useRef(null);
   const item = questions[round[index]];
@@ -34,14 +69,20 @@ export default function Practice({ questions }) {
       ? value.trim().toLowerCase() === item.correct_answer.toLowerCase()
       : value === item.correct_answer;
 
-  function check(value) {
-    if (answered) return;
+  async function check(value) {
+    if (
+      answered ||
+      saving ||
+      !(await persist("answer", { index: round[index], choice: value }))
+    )
+      return;
     setChosen(value);
     if (!correct(value)) setMissed([...missed, round[index]]);
     focusStep(feedback, true);
   }
 
-  function advance(nextRound) {
+  async function advance(nextRound, action) {
+    if (saving || (nextRound && !(await persist(action)))) return;
     if (nextRound) {
       setRound(nextRound);
       setMissed([]);
@@ -56,13 +97,16 @@ export default function Practice({ questions }) {
 
   return (
     <div className="practice">
+      {error && <p role="alert">{error}</p>}
       <div className="progressText">
         <span>
           {round.length === questions.length
             ? `Question ${index + 1} / ${round.length}`
             : `Review ${index + 1} / ${round.length} · Question ${round[index] + 1}`}
         </span>
-        <span>{completed - missed.length} correct</span>
+        <span>
+          {saving ? "Saving…" : completed - missed.length + " correct"}
+        </span>
       </div>
       <progress
         aria-label="Quiz progress"
@@ -82,19 +126,20 @@ export default function Practice({ questions }) {
         >
           <input
             aria-label="Missing word"
+            maxLength={1000}
             placeholder="Type the missing word"
             autoComplete="off"
             spellCheck={false}
-            disabled={answered}
+            disabled={answered || saving}
             value={draft}
             onChange={(event) => setDraft(event.target.value)}
           />
           {!answered && (
             <>
-              <button className="advance" disabled={!draft.trim()}>
+              <button className="advance" disabled={saving || !draft.trim()}>
                 Check
               </button>
-              <button type="button" onClick={() => check("")}>
+              <button type="button" disabled={saving} onClick={() => check("")}>
                 Reveal
               </button>
             </>
@@ -104,7 +149,7 @@ export default function Practice({ questions }) {
         item.options.map((option, i) => (
           <button
             key={i}
-            disabled={answered}
+            disabled={answered || saving}
             data-result={
               answered
                 ? option === item.correct_answer
@@ -136,13 +181,23 @@ export default function Practice({ questions }) {
               </p>
               <div className="practiceActions">
                 {missed.length > 0 && (
-                  <button className="advance" onClick={() => advance(missed)}>
+                  <button
+                    disabled={saving}
+                    className="advance"
+                    onClick={() => advance(missed, "retry")}
+                  >
                     Retry missed ({missed.length})
                   </button>
                 )}
                 <button
+                  disabled={saving}
                   className={missed.length ? "" : "advance"}
-                  onClick={() => advance(questions.map((_, i) => i))}
+                  onClick={() =>
+                    advance(
+                      questions.map((_, i) => i),
+                      "restart",
+                    )
+                  }
                 >
                   Restart quiz
                 </button>

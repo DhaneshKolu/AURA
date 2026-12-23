@@ -8,7 +8,7 @@ class RuleBasedMemoryExtractor:
             r"i (?:live in|now live in|moved to|have moved to|relocated to|work as|now work as|started working as)\s+.+",
         ),
         "GOAL": (
-            r"i (?:have )?(?:achieved|dropped|abandoned) my (?:career )?goal of\s+.+",
+            r"i (?:have )?(?:achieved|dropped|abandoned) my (?:career )?goal(?: of)?\s+.+",
             r"my (?:career )?goal is\s+.+",
             r"my (?:career )?aim is\s+.+",
             r"i aim to\s+.+",

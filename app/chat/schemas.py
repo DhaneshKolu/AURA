@@ -49,6 +49,9 @@ class ExecutionStep(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    message_id: int | None = None
+    goal_id: int | None = None
+    attempt: dict | None = None
     flashcards: list[dict] | None = None
     quiz: list[dict] | None = None
     steps: list[ExecutionStep] = Field(default_factory=list)

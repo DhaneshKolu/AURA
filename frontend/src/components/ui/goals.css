@@ -1,0 +1,233 @@
+.goalsPage {
+  max-width: 1160px;
+  margin: auto;
+  padding: clamp(16px, 3.7vw, 52px);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.goalsPage header {
+  margin-bottom: 26px;
+}
+.goalsPage h1 {
+  font-size: clamp(26px, 3.2vw, 36px);
+  font-weight: 740;
+  letter-spacing: -0.035em;
+}
+.goalsPage h2 {
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.goalsPage p,
+.goalsPage small,
+.goalSession small,
+.goalSession label > span > span {
+  color: var(--soft);
+}
+.goalRow,
+.goalActions,
+.nextGoal {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.goalRow {
+  justify-content: space-between;
+}
+.goalGrid {
+  display: grid;
+  grid-template-columns: minmax(160px, 26%) minmax(0, 1fr);
+  gap: 22px;
+}
+.goalsPage nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.goalsPage nav button {
+  display: grid;
+  text-align: left;
+  justify-content: start;
+  gap: 2px;
+  padding: 14px;
+  width: 100%;
+}
+.goalsPage button,
+.goalsPage input:not([type="checkbox"]),
+.goalsPage select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 11px;
+  padding: 10px 14px;
+  background: var(--wash);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.goalsPage button:not(:disabled) {
+  cursor: pointer;
+}
+.goalsPage
+  button:is(
+    :hover,
+    :focus-visible,
+    [aria-pressed="true"],
+    [aria-expanded="true"]
+  ) {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+.goalsPage button:disabled {
+  opacity: 0.55;
+}
+.goalsPage button.primary {
+  color: white;
+  background: #6943d0;
+  font-weight: 700;
+}
+.goalsPage input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  margin-top: 6px;
+  font-weight: 450;
+}
+.goalsPage form,
+.goalPanel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.goalPanel {
+  padding: clamp(15px, 2.5vw, 30px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.goalsPage > .goalPanel {
+  max-width: 760px;
+}
+.goalsPage form {
+  padding: 10px 0;
+}
+.goalsPage form label {
+  min-width: 0;
+  font-weight: 650;
+}
+.goalFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  gap: 12px;
+}
+.goalsPage progress {
+  width: 100%;
+  height: 9px;
+  border-radius: 8px;
+  overflow: hidden;
+  accent-color: var(--accent);
+}
+.goalsPage progress::-webkit-progress-bar {
+  background: var(--line);
+}
+.goalsPage progress::-webkit-progress-value {
+  background: var(--accent);
+}
+.nextGoal,
+.goalBadge {
+  padding: 12px 15px;
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 12px;
+}
+.goalBadge {
+  padding: 4px 12px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.goalSession {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.goalSession label {
+  display: flex;
+  align-items: flex-start;
+  cursor: pointer;
+  gap: 12px;
+  flex: 1;
+}
+.goalSession label > span {
+  display: grid;
+  gap: 2px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.goalSession input {
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+}
+.goalSession[data-done="true"] strong {
+  text-decoration: line-through;
+  color: var(--soft);
+}
+.goalSession strong {
+  color: var(--ink);
+}
+.goalSession small {
+  font-weight: 600;
+  font-size: 12px;
+}
+.goalSession small.late,
+.goalsPage [role="alert"],
+.inlineGoal [role="alert"] {
+  color: #fc967d;
+}
+.light
+  :is(
+    .goalSession small.late,
+    .goalsPage [role="alert"],
+    .inlineGoal [role="alert"]
+  ) {
+  color: #a0341d;
+}
+.goalsPage a,
+.goalLink,
+.goalsPage summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 650;
+}
+.inlineGoal {
+  margin: 12px 0;
+}
+@media (max-width: 1000px) {
+  .goalGrid {
+    grid-template-columns: 1fr;
+  }
+  .goalsPage nav {
+    flex-direction: row;
+    overflow: auto;
+    padding-bottom: 4px;
+  }
+  .goalsPage nav button {
+    flex: 0 0 170px;
+  }
+  .goalSession {
+    flex-wrap: wrap;
+  }
+  .goalSession label {
+    min-width: 65%;
+  }
+}

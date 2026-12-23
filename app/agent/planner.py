@@ -3,7 +3,7 @@ import re
 from app.agent.schemas import AgentPlan, PlanStep
 from app.services.memory_intent import MemoryIntentService
 from app.services.quiz_practice import practice_request
-from app.services.personalization import task_filter
+from app.services.personalization import opt_out, task_filter
 
 
 class AgentPlanner:
@@ -21,6 +21,12 @@ class AgentPlanner:
         ):
             return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
 
+        if query_lower.startswith("track my goal of ") or (
+            query_lower.startswith("i am preparing for ")
+            and "target" in query_lower
+            and re.search(r"\b(?:daily|every day|per day|a day)\b", query_lower)
+        ):
+            return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
         practice = practice_request(query)
         if practice and not practice.from_answer:
             return AgentPlan(
@@ -179,12 +185,16 @@ class AgentPlanner:
         # Memory-related queries
         # --------------------------------
 
-        if not general_document_request and (
-            MemoryIntentService.category(query) is not None
-            or "remember" in query_lower
-            or "about me" in query_lower
-            or "where do i live" in query_lower
-            or "what is my name" in query_lower
+        if (
+            not general_document_request
+            and not opt_out(query_lower)
+            and (
+                MemoryIntentService.category(query) is not None
+                or "remember" in query_lower
+                or "about me" in query_lower
+                or "where do i live" in query_lower
+                or "what is my name" in query_lower
+            )
         ):
             return AgentPlan(
                 steps=[

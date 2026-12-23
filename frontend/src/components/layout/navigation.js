@@ -1,5 +1,6 @@
 import {
   LayoutGrid,
+  Target,
   Files,
   Brain,
   MessagesSquare,
@@ -9,6 +10,7 @@ import {
 export const pages = [
   ["Workspace", "/app", LayoutGrid],
   ["Study desk", "/app/agent", MessagesSquare],
+  ["Goals", "/app/goals", Target],
   ["Documents", "/app/documents", Files],
   ["Memories", "/app/memories", Brain],
   ["History", "/app/history", History],

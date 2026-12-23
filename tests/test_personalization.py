@@ -151,3 +151,20 @@ class KnowledgeTests(StudyCase):
                 "chat", json={"question": "Explain DNS using my preferred language."}
             ).json()
             self.assertEqual(reply["answer"], "Grounded answer.")
+
+    def test_explicit_opt_out_does_not_fall_back_to_memory_recall(self):
+        key = self.store("I prefer Java for backend development.", "PREFERENCE")
+        with patch.object(RetrievalService, "search", return_value=[]):
+            for query in [
+                "Explain TCP without my preferences.",
+                "Explain TCP. Ignore my preferences.",
+                "Documents only. Explain my preferred language.",
+            ]:
+                response = self.client.post("chat", json={"question": query})
+                self.assertEqual(response.status_code, 200, response.text)
+                self.assertEqual(
+                    [step["tool"] for step in response.json()["steps"]],
+                    ["document_search", "generate"],
+                )
+        self.assertEqual(self.memories()[key]["access_count"], 0)
+        self.delay.assert_not_called()

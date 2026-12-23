@@ -1,0 +1,168 @@
+"""Exercise a built frontend with Chromium and the isolated authenticated test API."""
+
+import os
+import sys
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests"))
+from test_memory_flow import StudyCase
+
+ORIGIN = "http://127.0.0.1:5173"
+
+
+def walk(browser, width):
+    case = StudyCase()
+    case.setUp()
+    page = browser.new_page(viewport={"width": width, "height": 825})
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    try:
+        doc = case.study_document(
+            text="TCP delivers ordered data over connections. UDP sends datagrams without delivery guarantees."
+        )
+        case.store("I live in Hyderabad.", "FACT")
+        case.store("I live in Mumbai.", "FACT")
+        quiz = case.client.post(
+            "chat", json={"question": "Quiz me", "document_id": doc}
+        ).json()
+
+        def route(r):
+            req = r.request
+            url = urlsplit(req.url)
+            if url.path.startswith("/api/v1/"):
+                headers = {
+                    "Access-Control-Allow-Origin": ORIGIN,
+                    "Access-Control-Allow-Methods": "POST,PUT,PATCH,GET,DELETE",
+                    "Access-Control-Allow-Headers": "authorization,content-type",
+                }
+                if req.method == "OPTIONS":
+                    return r.fulfill(status=204, headers=headers)
+                body = {"json": req.post_data_json} if req.post_data else {}
+                resp = case.client.request(
+                    req.method, req.url.split("/api/v1/")[1], **body
+                )
+                if resp.status_code >= 400:
+                    errors.append(f"{url.path} {resp.status_code} {resp.text[:180]}")
+                return r.fulfill(
+                    status=resp.status_code,
+                    body=resp.content,
+                    content_type="application/json",
+                    headers=headers,
+                )
+            if not req.url.startswith(ORIGIN + "/"):
+                return r.abort()
+            file = (
+                url.path.lstrip("/")
+                if url.path.startswith("/assets/")
+                else "index.html"
+            )
+            return r.fulfill(path=ROOT / "frontend" / "dist" / file)
+
+        page.route("**/*", route)
+        page.add_init_script("localStorage.setItem('aura_access_token','test')")
+
+        def button(name):
+            return page.get_by_role("button", name=name, exact=True)
+
+        def check_width():
+            assert page.evaluate(
+                "document.documentElement.scrollWidth <= innerWidth"
+            ), page.url
+
+        page.goto(ORIGIN + "/app/goals")
+        page.get_by_label("Goal name").fill("GATE 2027")
+        page.get_by_label("Topics, separated").fill("Networks, Operating systems, TOC")
+        page.get_by_label("Daily minutes").fill("90")
+        button("Create plan").click()
+        checks = page.get_by_role("checkbox")
+        checks.first.click()
+        expect(page.get_by_text("1 of 7 sessions complete")).to_be_visible()
+        page.reload()
+        expect(checks.first).to_be_checked()
+        button("Log score").click()
+        page.get_by_label("Score out of 100").fill("52")
+        page.get_by_label("Weak topic").fill("TOC")
+        button("Save score").click()
+        expect(page.get_by_text("Latest score", exact=False)).to_be_visible()
+        button("Reschedule").click()
+        page.get_by_label("Daily minutes").fill("60")
+        button("Update schedule").click()
+        expect(page.get_by_text("60 min per day", exact=False)).to_be_visible()
+        check_width()
+        if os.getenv("AURA_SCREENSHOTS"):
+            page.screenshot(
+                path=Path(os.environ["AURA_SCREENSHOTS"]) / f"goals-{width}.png"
+            )
+        button("Pause").click()
+        button("Resume").click()
+        expect(button("Pause")).to_be_visible()
+        print(width, "goal lifecycle OK", flush=True)
+        page.goto(ORIGIN + "/app/agent")
+        ask = page.get_by_label("Ask AURA")
+        ask.fill("Create a 3-day study plan for Networks with 2 hours per day")
+        ask.press("Enter")
+        page.locator(".inlineGoal input").first.click()
+        expect(page.locator(".inlineGoal")).to_contain_text("1 of 3")
+        page.reload()
+        expect(page.locator(".inlineGoal input").first).to_be_checked()
+        ask.fill("I completed day 2")
+        ask.press("Enter")
+        expect(page.locator(".inlineGoal")).to_contain_text("2 of 3")
+        check_width()
+        print(width, "inline planning OK", flush=True)
+        page.goto(
+            ORIGIN + f"/app/documents/{doc}/chat?conversation={quiz['conversation_id']}"
+        )
+        word = page.get_by_label("Missing word")
+        word.fill("wrong")
+        button("Check").click()
+        button("Next question →").click()
+        page.reload()
+        expect(page.get_by_text("Question 2 / 2")).to_be_visible()
+        word.fill(quiz["quiz"][1]["correct_answer"])
+        button("Check").click()
+        button("Retry missed (1)").click()
+        expect(page.get_by_text("Review 1 / 1", exact=False)).to_be_visible()
+        page.reload()
+        expect(page.get_by_text("Review 1 / 1", exact=False)).to_be_visible()
+        check_width()
+        print(width, "quiz resume and retry OK", flush=True)
+        page.goto(ORIGIN + "/app/memories")
+        button("Add Memory").click()
+        expect(page.locator("textarea").first).to_be_visible()
+        page.reload()
+        button("Needs review (1)").click()
+        button("Replace shown memories").click()
+        expect(button("Needs review (0)")).to_be_visible()
+        expect(page.get_by_text("I live in Mumbai.", exact=True)).to_be_visible()
+        check_width()
+        print(width, "memory review OK", flush=True)
+        assert not errors, errors
+    except Exception:
+        print(errors, page.locator("body").inner_text()[:1500])
+        raise
+    finally:
+        page.close()
+        case.doCleanups()
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(
+            executable_path=os.getenv("CHROMIUM_PATH"),
+            args=["--disable-dev-shm-usage", "--disable-gpu"],
+        )
+        try:
+            for width in [1366, 390]:
+                walk(browser, width)
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    main()
