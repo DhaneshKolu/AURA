@@ -87,3 +87,10 @@ export async function setArchived(memoryId, archived) {
   const response = await api.post(`/memories/${memoryId}/${action}`);
   return response.data;
 }
+
+export async function resolveMemory(memory, peers, choice) {
+  await api.post('/memories/' + memory.id + '/resolve', {
+    choice,
+    reviewed: Object.fromEntries([memory, ...peers].map((m) => [m.id, m.content])),
+  });
+}

@@ -6,6 +6,7 @@ from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.memory_intent import MemoryIntentService
 from app.services.memory_recall import MemoryRecall
+from app.services.personalization import CATEGORIES
 
 logger = logging.getLogger(__name__)
 
@@ -26,12 +27,24 @@ class MemorySearchTool(AgentTool):
         try:
             # Semantic recall can wait for an encoder shared with startup.
             # Keep synchronous database and inference work off the ASGI loop.
+            focus = context.metadata.get("personalize") or context.metadata.get(
+                "fact_field"
+            )
+            if context.metadata.get("personalize") and not context.metadata.get(
+                "chunks"
+            ):
+                return ToolResult(
+                    self.name, True, data=[], metadata={"selected_count": 0}
+                )
             data, metadata = await run_in_threadpool(
                 MemoryRecall(context.metadata["db"]).recall,
                 context.user_id,
                 context.query,
                 context.top_k,
-                category=self._detect_memory_type(context.query),
+                category=CATEGORIES[focus]
+                if focus
+                else self._detect_memory_type(context.query),
+                focus=focus,
                 agent=True,
             )
             return ToolResult(

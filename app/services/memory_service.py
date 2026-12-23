@@ -9,6 +9,7 @@ from app.services.embedding_service import EmbeddingService
 from app.services.qdrant_service import QdrantService
 import logging
 
+from app.services.knowledge_evolution import relationship
 from app.services.memory_candidate_service import (
     MemoryCandidateService,
 )
@@ -175,6 +176,7 @@ class MemoryService:
                 lock=True,
             )
 
+            pending_review = set()
             verified_conflicts = []
             verified_duplicates = []
 
@@ -183,6 +185,9 @@ class MemoryService:
             # =============================================
 
             for existing in active_memories:
+
+                if relationship(memory_type, existing.content, content) == "review":
+                    pending_review.add(existing.id)
 
                 is_conflict = (
                     MemoryConflictResolutionService.verify(
@@ -216,7 +221,12 @@ class MemoryService:
             # 4. SEMANTIC RELATIONSHIP ANALYSIS
             # =============================================
 
-            candidates = (
+            # Exact or explicitly scoped changes already have authoritative SQL evidence.
+            # Avoid asking a model to reinterpret unrelated high-similarity neighbors.
+            candidates = [] if pending_review or any(
+                relationship(memory_type, row.content, content) == "replace"
+                for row in verified_conflicts
+            ) else (
                 self.candidate_service.select_candidates(
                     user_id=user_id,
                     content=content,
@@ -242,7 +252,13 @@ class MemoryService:
                 for memory in verified_conflicts
             }
 
-            unresolved_conflict_ids = (
+            if len(verified_conflicts) > 1 and any(
+                relationship(memory_type, row.content, content) == "replace"
+                for row in verified_conflicts
+            ):
+                pending_review.update(verified_conflict_ids)
+
+            unresolved_conflict_ids = pending_review | (
                 set(decision["conflict_memory_ids"])
                 - verified_conflict_ids
             )

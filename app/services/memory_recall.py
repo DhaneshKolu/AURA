@@ -15,6 +15,7 @@ from app.services.memory_consolidation_retrieval_service import (
 )
 from app.services.memory_service import MemoryService
 from app.services.memory_intent import MemoryIntentService
+from app.services.personalization import suitable
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class MemoryRecall:
             row["access_count"] = source.access_count
         self.db.commit()
 
-    def recall(self, user_id, query, top_k, *, category=None, agent=False):
+    def recall(self, user_id, query, top_k, *, category=None, agent=False, focus=None):
         top_k = max(0, min(top_k, policy.MAX_RESULTS))
         adaptive = settings.MEMORY_ADAPTIVE_RANKING
         allocation = None
@@ -111,6 +112,10 @@ class MemoryRecall:
                 item for item in candidates
                 if MemoryIntentService.learning_topic(item["memory"].content)
             )
+        if focus:
+            candidates = (item for item in candidates if suitable(focus, item["memory"]))
+            if focus in {"language", "location", "occupation"}:
+                top_k = min(top_k, 1)
         data = policy.select(
             candidates,
             user_id=user_id,

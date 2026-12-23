@@ -238,7 +238,7 @@ async def chat(
             "summarize",
             "quiz",
             "flashcards",
-        } and MemoryEligibilityService.should_process(request.question)
+        } and not (metadata.get("personalize") or metadata.get("fact_field")) and MemoryEligibilityService.should_process(request.question)
 
     # --------------------------------------------------
     # Dispatch background memory processing

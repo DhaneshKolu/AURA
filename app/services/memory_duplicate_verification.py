@@ -1,6 +1,7 @@
 
 import re
 import unicodedata
+from app.services.knowledge_evolution import claim
 
 
 class MemoryDuplicateVerificationService:
@@ -90,6 +91,12 @@ class MemoryDuplicateVerificationService:
 
         if existing == incoming:
             return True
+
+        if existing_type in {"FACT", "PREFERENCE"}:
+            old = claim(existing_type, existing)
+            new = claim(existing_type, incoming)
+            if old and new and old.field == new.field and old.value == new.value:
+                return True
 
         # Level 2: Supported learning equivalence.
 

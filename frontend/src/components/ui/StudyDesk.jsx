@@ -146,6 +146,12 @@ function Answer({ message, onFollowUp }) {
           {message.steps.map((step, i) => (
             <p key={i}>
               {step.tool.replaceAll("_", " ")} · {step.duration_ms} ms
+              {step.selected != null && (
+                <small className="block">
+                  {step.selected} memories selected
+                  {step.budget != null && " · " + step.chars + " of " + step.budget + " context characters"}
+                </small>
+              )}
               {step.generation_ms != null && (
                 <small className="block">
                   Model load {step.load_ms} ms · Prompt {step.prompt_ms} ms ·

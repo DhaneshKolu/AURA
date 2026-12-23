@@ -30,7 +30,7 @@ from app.services.memory_recall import MemoryRecall
 from app.workers import tasks
 
 
-class MemoryFlow(unittest.TestCase):
+class StudyCase(unittest.TestCase):
     def setUp(self):
         url = os.environ.get("AURA_TEST_DATABASE_URL")
         if url:
@@ -110,6 +110,38 @@ class MemoryFlow(unittest.TestCase):
         self.assertEqual(response.status_code, 201, response.text)
         return response.json()["id"]
 
+
+    def study_document(self, user=1, n=1, status="COMPLETED", text=None):
+        from app.models import Document, DocumentChunk
+        from app.models.document import DocumentStatus
+
+        with self.sessions() as db:
+            doc = Document(
+                user_id=user,
+                filename="notes.txt",
+                stored_filename=uuid4().hex,
+                file_path="unused",
+                file_type=".txt",
+                file_size=200,
+                status=DocumentStatus[status],
+            )
+            db.add(doc)
+            db.flush()
+            doc_id = doc.id
+            for i in range(n):
+                db.add(
+                    DocumentChunk(
+                        document_id=doc_id,
+                        chunk_index=i,
+                        content=text
+                        or f"Section {i}. The final protocol for section {i} uses ordered delivery.",
+                    )
+                )
+            db.commit()
+            return doc_id
+
+
+class MemoryFlow(StudyCase):
     def test_worker_reverses_persisted_preference_across_sessions(self):
         self.generate.return_value = '{"relationship":"INDEPENDENT"}'
         original = "I prefer Java for backend development."
@@ -528,35 +560,6 @@ class MemoryFlow(unittest.TestCase):
         self.assertEqual(response.status_code, 502)
         self.assertLess(len(self.generate.call_args.args[0]), 3000)
         self.assertEqual(self.generate.call_args.kwargs["schema"]["maxItems"], 5)
-
-    def study_document(self, user=1, n=1, status="COMPLETED", text=None):
-        from app.models import Document, DocumentChunk
-        from app.models.document import DocumentStatus
-
-        with self.sessions() as db:
-            doc = Document(
-                user_id=user,
-                filename="notes.txt",
-                stored_filename=uuid4().hex,
-                file_path="unused",
-                file_type=".txt",
-                file_size=200,
-                status=DocumentStatus[status],
-            )
-            db.add(doc)
-            db.flush()
-            doc_id = doc.id
-            for i in range(n):
-                db.add(
-                    DocumentChunk(
-                        document_id=doc_id,
-                        chunk_index=i,
-                        content=text
-                        or f"Section {i}. The final protocol for section {i} uses ordered delivery.",
-                    )
-                )
-            db.commit()
-            return doc_id
 
     def test_short_notes_keep_available_questions_without_ai(self):
         text = (

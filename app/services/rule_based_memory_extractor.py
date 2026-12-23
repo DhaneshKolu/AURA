@@ -4,7 +4,11 @@ import re
 class RuleBasedMemoryExtractor:
 
     PATTERNS = {
+        "FACT": (
+            r"i (?:live in|now live in|moved to|have moved to|relocated to|work as|now work as|started working as)\s+.+",
+        ),
         "GOAL": (
+            r"i (?:have )?(?:achieved|dropped|abandoned) my (?:career )?goal of\s+.+",
             r"my (?:career )?goal is\s+.+",
             r"my (?:career )?aim is\s+.+",
             r"i aim to\s+.+",
@@ -19,12 +23,14 @@ class RuleBasedMemoryExtractor:
         ),
 
         "SKILL": (
+            r"i (?:am now skilled in|(?:have )?finished (?:learning|studying))\s+.+",
             r"i am (?:currently )?learning\s+.+",
             r"i am (?:currently )?studying\s+.+",
             r"i am skilled in\s+.+",
         ),
 
         "PROJECT": (
+            r"i (?:am working on|have completed|have finished) (?:a |my |the )?project called\s+.+",
             r"i am building\s+.+",
             r"i am developing\s+.+",
         ),

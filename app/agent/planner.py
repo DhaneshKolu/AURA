@@ -3,6 +3,7 @@ import re
 from app.agent.schemas import AgentPlan, PlanStep
 from app.services.memory_intent import MemoryIntentService
 from app.services.quiz_practice import practice_request
+from app.services.personalization import task_filter
 
 
 class AgentPlanner:
@@ -149,6 +150,32 @@ class AgentPlanner:
             )
 
         # --------------------------------
+        # Personal context is opt-in and scoped to the requested task.
+        focus = task_filter(query_lower)
+        if focus:
+            return AgentPlan(
+                steps=[
+                    PlanStep(tool_name="document_search"),
+                    PlanStep(
+                        tool_name="memory_search", metadata={"personalize": focus}
+                    ),
+                    PlanStep(tool_name="generate"),
+                ]
+            )
+        if query_lower.rstrip(".?!") in {
+            "where do i live",
+            "where am i living",
+            "what is my occupation",
+            "what is my job",
+        }:
+            key = "location" if query_lower.startswith("where") else "occupation"
+            return AgentPlan(
+                steps=[
+                    PlanStep(tool_name="memory_search", metadata={"fact_field": key}),
+                    PlanStep(tool_name="generate"),
+                ]
+            )
+
         # Memory-related queries
         # --------------------------------
 

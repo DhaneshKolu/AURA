@@ -3,6 +3,7 @@
 from itertools import combinations
 
 from app.memory.constants import MemoryStatus
+from app.services.knowledge_evolution import relationship
 from app.services.memory_conflict_resolution import MemoryConflictResolutionService
 from app.services.memory_consolidation_candidate_service import (
     MemoryConsolidationCandidateService,
@@ -52,7 +53,8 @@ def change_archive(db, user_id, memory_id, *, archive):
             kind = memory.memory_type
             for peer in service.get_active_memories(user_id, kind, lock=True):
                 if (
-                    MemoryDuplicateVerificationService.verify(
+                    relationship(kind, peer.content, memory.content) == "review"
+                    or MemoryDuplicateVerificationService.verify(
                         peer.content, memory.content, kind, kind
                     )
                     or MemoryConflictResolutionService.verify(

@@ -66,6 +66,8 @@ class MemoryResponse(BaseModel):
     confirmation_count: int
     last_confirmed_at: datetime | None
     superseded_by_id: int | None
+    superseded_at: datetime | None = None
+    review_ids: list[int] = Field(default_factory=list)
     review_days: int = 180
 
     @computed_field

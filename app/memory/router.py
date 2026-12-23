@@ -5,7 +5,15 @@ from fastapi import (
     status,
 )
 
+from datetime import datetime, timezone
+from typing import Literal
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
+
+from app.services.knowledge_evolution import review_peers
+from app.services.memory_consolidation_invalidation_service import (
+    MemoryConsolidationInvalidationService,
+)
 
 from app.auth.dependencies import get_current_user
 from app.database.session import get_db
@@ -83,9 +91,57 @@ def get_memories(
         else 180
     )
     rows = service.get_user_memories(user_id=current_user.id)
+    active = [row for row in rows if row.status == "ACTIVE"]
     for row in rows:
         row.review_days = days
+        if row.status == "CONFLICTED":
+            row.review_ids = [peer.id for peer in review_peers(row, active)]
     return rows
+
+
+class Decision(BaseModel):
+    choice: Literal["replace", "keep"]
+    reviewed: dict[int, str]
+
+
+@router.post("/{memory_id}/resolve", response_model=MemoryResponse)
+def resolve_change(
+    memory_id: int,
+    data: Decision,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    owner = current_user.id
+    service = MemoryService(db)
+    row = service.get_locked_memory(owner, memory_id)
+    if not row:
+        raise HTTPException(404, "Memory not found.")
+    if row.status != "CONFLICTED":
+        raise HTTPException(409, "This change has already been reviewed.")
+    peers = review_peers(
+        row, service.get_active_memories(owner, row.memory_type, lock=True)
+    )
+    if data.reviewed != {m.id: m.content for m in [row, *peers]}:
+        raise HTTPException(409, "These memories changed. Refresh and review again.")
+    if data.choice == "keep":
+        row.status = "ARCHIVED"
+    else:
+        if not peers or any(m.id > row.id for m in peers):
+            raise HTTPException(
+                409, "A newer or unsupported change needs manual review."
+            )
+        for peer in peers:
+            peer.status = "SUPERSEDED"
+            peer.superseded_at = datetime.now(timezone.utc)
+            peer.superseded_by_id = row.id
+        MemoryConsolidationInvalidationService(db).invalidate_by_sources(
+            user_id=owner,
+            source_memory_ids=[m.id for m in peers],
+            reason="SOURCE_SUPERSEDED",
+        )
+        row.status = "ACTIVE"
+    db.commit()
+    return row
 
 
 @router.get("/workspace")

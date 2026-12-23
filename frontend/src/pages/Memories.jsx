@@ -29,6 +29,7 @@ import {
   updateMemory,
   deleteMemory,
   setArchived,
+  resolveMemory,
 } from "../api/memories";
 
 const memoryIcons = {
@@ -66,6 +67,20 @@ function Memories() {
 
   const [view, setView] = useState("ACTIVE");
   const [changingId, setChangingId] = useState(null);
+
+  async function decide(memory, peers, choice) {
+    setChangingId(memory.id);
+    setError("");
+    try {
+      await resolveMemory(memory, peers, choice);
+      await clearSearch();
+      setView("ACTIVE");
+    } catch (err) {
+      setError(err.response?.data?.detail || "Couldn’t save this decision.");
+    } finally {
+      setChangingId(null);
+    }
+  }
 
   async function toggleArchive(memory) {
     const archive = memory.status === "ACTIVE";
@@ -548,7 +563,7 @@ function Memories() {
               <div className="flex flex-wrap gap-2" role="group" aria-label="Memory status">
                 {Object.entries({
                   ACTIVE: "Active", REVIEW: "Review for archive",
-                  ARCHIVED: "Archived", HISTORY: "History",
+                  ARCHIVED: "Archived", HISTORY: "History", CONFLICTED: "Needs review (" + memories.filter(m => m.status === "CONFLICTED").length + ")",
                 }).map(([key, label]) => (
                   <button key={key} type="button" aria-pressed={view === key}
                     onClick={() => setView(key)}
@@ -564,6 +579,7 @@ function Memories() {
                   ACTIVE: "AURA uses active memories to personalize answers.",
                   REVIEW: "Low-priority memories past your inactivity threshold. You decide what to archive.",
                   ARCHIVED: "These memories stay out of answers until you restore them.",
+                  CONFLICTED: "Review possible changes before AURA uses them. You can keep your existing information.",
                   HISTORY: "Replaced and conflicting memories are excluded from answers.",
                 }[view]}
               </p>
@@ -629,6 +645,9 @@ function Memories() {
                     isDark={isDark}
                     key={memory.id}
                     memory={memory}
+                    replacement={memory.superseded_by_id && memories.find(m => m.id === memory.superseded_by_id)}
+                    peers={memory.review_ids?.length ? memories.filter(m => memory.review_ids.includes(m.id)) : []}
+                    onDecide={decide}
                     onArchive={() => toggleArchive(memory)}
                     changing={changingId !== null}
                     getMemoryLabel={getMemoryLabel}
@@ -816,7 +835,26 @@ function Memories() {
 
                 </div>
 
-                {/* Importance */}
+                {replacement && (
+        <p className="mt-3 text-sm">
+          Replaced {memory.superseded_at && new Date(memory.superseded_at).toLocaleDateString()} by “{replacement.content}”
+        </p>
+      )}
+      {memory.status === "CONFLICTED" && (
+        <div className="mt-3 rounded-xl border border-violet-400/40 p-3 text-sm">
+          {peers.map((peer) => <p key={peer.id}>Currently saved · {peer.content}</p>)}
+          {!peers.length && <p>Review this manually in Memories. AURA has kept this out of answers.</p>}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {peers.length > 0 && peers.every(m => m.id < memory.id) && (
+              <button className="rounded-lg bg-violet-600 px-3 py-2 text-white" disabled={changing}
+                onClick={() => onDecide(memory, peers, "replace")}>Replace shown memories</button>
+            )}
+            <button className="rounded-lg border px-3 py-2" disabled={changing}
+              onClick={() => onDecide(memory, peers, "keep")}>Archive this change</button>
+          </div>
+        </div>
+      )}
+      {/* Importance */}
 
                 <div className="mt-5">
 
@@ -1315,6 +1353,9 @@ function MemoryCard({
   onEdit,
   onDelete,
   onArchive,
+  onDecide,
+  replacement,
+  peers,
   changing,
   deleting,
 }) {

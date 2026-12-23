@@ -2,6 +2,8 @@
 import re
 import unicodedata
 
+from app.services.knowledge_evolution import relationship
+
 from app.services.rule_based_memory_relationship import (
     RuleBasedMemoryRelationship,
 )
@@ -85,6 +87,9 @@ class MemoryConflictResolutionService:
 
         existing = cls.normalize(existing_content)
         incoming = cls.normalize(incoming_content)
+
+        if relationship(existing_type, existing, incoming) == "replace":
+            return True
 
         # Normalize the first-person pronoun only.
         # Preserve entity capitalization.
