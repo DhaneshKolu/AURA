@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -15,7 +15,8 @@ function Login() {
   const navigate = useNavigate();
   const { login } = useAuth();
 
-  const [email, setEmail] = useState("");
+  const { state } = useLocation();
+  const [email, setEmail] = useState(state?.registered ?? "");
   const [password, setPassword] = useState("");
 
   const [loading, setLoading] = useState(false);
@@ -30,13 +31,13 @@ function Login() {
     try {
       await login(email, password);
 
-      navigate("/app");
+      navigate("/app", {replace:true});
     } catch (error) {
       const message =
         error.response?.data?.detail ||
         "Unable to sign in. Please try again.";
 
-      setError(message);
+      setError(Array.isArray(message) ? message.map(item => item.msg).join(" ") : message);
     } finally {
       setLoading(false);
     }
@@ -71,11 +72,11 @@ function Login() {
             </h1>
 
             <p className="mt-2 text-sm text-white/40">
-              Sign in to continue to your AURA workspace.
+              {state?.registered ? "Account created. Enter your password to sign in." : "Sign in to continue to your AURA workspace."}
             </p>
 
             {error && (
-              <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+              <div role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
                 {error}
               </div>
             )}
@@ -86,7 +87,7 @@ function Login() {
             >
               {/* Email */}
               <div>
-                <label className="mb-2 block text-xs font-medium text-white/60">
+                <label htmlFor="email" className="mb-2 block text-xs font-medium text-white/70">
                   Email
                 </label>
 
@@ -97,7 +98,7 @@ function Login() {
                   />
 
                   <input
-                    type="email"
+                    id="email" autoComplete="username" type="email"
                     value={email}
                     onChange={(event) =>
                       setEmail(event.target.value)
@@ -111,7 +112,7 @@ function Login() {
 
               {/* Password */}
               <div>
-                <label className="mb-2 block text-xs font-medium text-white/60">
+                <label htmlFor="password" className="mb-2 block text-xs font-medium text-white/70">
                   Password
                 </label>
 
@@ -122,7 +123,7 @@ function Login() {
                   />
 
                   <input
-                    type="password"
+                    id="password" autoComplete="current-password" type="password"
                     value={password}
                     onChange={(event) =>
                       setPassword(event.target.value)

@@ -75,6 +75,7 @@ function Answer({ message, onFollowUp, goal, onSave }) {
             questions={message.quiz}
             messageId={message.message_id}
             attempt={message.attempt}
+            onReview={onFollowUp}
           />
           <small>
             Ask “Explain question {message.quiz.length > 1 ? 2 : 1}” to review
@@ -367,11 +368,13 @@ export default function StudyDesk({ first, onChange, children }) {
     inflight.current = c;
     setError("");
     setBusy(
-      /quiz/i.test(q)
-        ? "Building quiz"
-        : /summar/i.test(q)
-          ? "Preparing summary"
-          : "Preparing answer",
+      /plan/i.test(q)
+        ? "Preparing plan"
+        : /quiz/i.test(q)
+          ? "Building quiz"
+          : /summar/i.test(q)
+            ? "Preparing summary"
+            : "Preparing answer",
     );
     if (!shortcut) setText("");
     setMessages((prev) => [
@@ -425,16 +428,20 @@ export default function StudyDesk({ first, onChange, children }) {
   const [goals, setGoals] = useState([]);
   const latestGoal = messages.findLast((m) => m.goal_id)?.message_id;
   useEffect(() => {
-    if (!latestGoal) return;
+    if (!latestGoal || !cid) return;
     const c = new AbortController();
     api
-      .get("/goals", { signal: c.signal, timeout: 12000 })
+      .get("/goals", {
+        params: { conversation_id: cid },
+        signal: c.signal,
+        timeout: 12000,
+      })
       .then(({ data }) => setGoals(data))
       .catch(() => {
         if (!c.signal.aborted) setGoals([]);
       });
     return () => c.abort();
-  }, [latestGoal]);
+  }, [latestGoal, cid]);
   const active = messages.length > 0 || loading || failed;
   return (
     <section

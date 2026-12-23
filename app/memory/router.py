@@ -10,7 +10,7 @@ from typing import Literal
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.services.knowledge_evolution import review_peers
+from app.services.knowledge_evolution import review_peers, review_index
 from app.services.memory_consolidation_invalidation_service import (
     MemoryConsolidationInvalidationService,
 )
@@ -91,11 +91,11 @@ def get_memories(
         else 180
     )
     rows = service.get_user_memories(user_id=current_user.id)
-    active = [row for row in rows if row.status == "ACTIVE"]
+    reviews = review_index(rows)
     for row in rows:
         row.review_days = days
         if row.status == "CONFLICTED":
-            row.review_ids = [peer.id for peer in review_peers(row, active)]
+            row.review_ids = reviews[row.id]
     return rows
 
 

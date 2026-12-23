@@ -126,6 +126,7 @@ def walk(browser, width):
         expect(page.get_by_text("Question 2 / 2")).to_be_visible()
         word.fill(quiz["quiz"][1]["correct_answer"])
         button("Check").click()
+        expect(button("Plan a review")).to_be_visible()
         button("Retry missed (1)").click()
         expect(page.get_by_text("Review 1 / 1", exact=False)).to_be_visible()
         page.reload()
@@ -142,9 +143,33 @@ def walk(browser, width):
         expect(page.get_by_text("I live in Mumbai.", exact=True)).to_be_visible()
         check_width()
         print(width, "memory review OK", flush=True)
+        page.goto(ORIGIN + "/app/insights")
+        expect(page.get_by_text("1 of 2 correct")).to_be_visible()
+        expect(page.get_by_text("3 / 10")).to_be_visible()
+        assert (
+            page.locator(".insightChart button small").first.bounding_box()["height"]
+            < 23
+        )
+        check_width()
+        if os.getenv("AURA_SCREENSHOTS"):
+            page.screenshot(
+                path=Path(os.environ["AURA_SCREENSHOTS"]) / f"insights-{width}.png",
+                full_page=True,
+            )
+        button("Benchmark").click()
+        expect(page.get_by_text("Retrieval benchmark")).to_be_visible()
+        check_width()
+        button("My activity").click()
+        print(width, "personal insights and sample OK", flush=True)
         assert not errors, errors
     except Exception:
-        print(errors, page.locator("body").inner_text()[:1500])
+        print(
+            errors,
+            page.evaluate(
+                "Array.from(document.querySelectorAll('*')).filter(x=>x.getBoundingClientRect().right>innerWidth+2).slice(0,5).map(x=>[x.className,x.getBoundingClientRect().right])"
+            ),
+        )
+        print(page.locator("body").inner_text()[:1500])
         raise
     finally:
         page.close()
@@ -158,7 +183,7 @@ def main():
             args=["--disable-dev-shm-usage", "--disable-gpu"],
         )
         try:
-            for width in [1366, 390]:
+            for width in [390, 1366]:
                 walk(browser, width)
         finally:
             browser.close()

@@ -8,15 +8,17 @@ from fastapi import HTTPException
 from sqlalchemy import select
 
 from app.agent.schemas import ToolResult
-from app.goals.schedule import apply_change, next_step, today
-from app.goals.schemas import Change
+from app.goals.schedule import apply_change, describe, new_goal, next_step, today
+from app.goals.schemas import Change, GoalCreate
 from app.models import Conversation, Memory, Message, StudyGoal
 
 TIME = re.compile(
     r"\b(\d{1,4}(?:\.\d{1,3})?|one|two|three|four|five|six|half)\s*(hours?|hrs?|h|minutes?|mins?|m)\b(?:\s*(?:a day|every day|per day|daily|/day))?",
     re.IGNORECASE,
 )
-DUE = re.compile(r"\b(?:by|before|until|deadline(?: is)?)\s+(\d{4}-\d\d-\d\d)\b", re.IGNORECASE)
+DUE = re.compile(
+    r"\b(?:by|before|until|deadline(?: is)?)\s+(\d{4}-\d\d-\d\d)\b", re.IGNORECASE
+)
 SCORE = re.compile(
     r"\b(?:target(?: is)?|aiming for|score)\s+(\d{1,3})(?:\s*marks?)?", re.IGNORECASE
 )
@@ -62,7 +64,9 @@ def parameters(query):
 
 def plan_subject(query):
     subject = re.search(
-        r"\b(?:plan|schedule)(?: for me)? (?:on|for|about|to study) (.+)", query, re.IGNORECASE
+        r"\b(?:plan|schedule)(?: for me)? (?:on|for|about|to study) (.+)",
+        query,
+        re.IGNORECASE,
     )
     if not subject:
         subject = re.search(
@@ -70,7 +74,7 @@ def plan_subject(query):
         )
     if not subject:
         return ""
-    value = subject[1]
+    value = re.sub(r"^(?:me )?to (?:prepare for|study) ", "", subject[1], flags=re.I)
     value = re.split(
         r"(?:[.!?]\s+|[,;]\s*(?:i |my |with |target |by |\d)|\s+(?:in|over|for)\s+\d+[ -]days?\b|\s+(?:with |for )?(?=\d+(?:\.\d+)?\s*(?:hours?|hrs?|minutes?|mins?)\b))",
         value,
@@ -154,6 +158,31 @@ def goal_turn(db, owner, conversation, document_id, question):
                 return result(
                     "No missed questions in your latest round. Try another quiz to find topics to review."
                 )
+            if re.match(
+                r"^(?:please )?(?:create|make|build|prepare|give me) (?:a )?(?:\d+[ -]day )?(?:study |review )?plan\b",
+                q,
+                re.I,
+            ):
+                days, minutes, due, target = parameters(q)
+                topics = [
+                    f"Question {i + 1} · " + data["quiz"][i]["correct_answer"][:75]
+                    for i in mistakes
+                ]
+                schedule = new_goal(
+                    owner,
+                    GoalCreate(
+                        title="Review missed quiz questions",
+                        topics=topics,
+                        days=days if DAYS.search(q) else len(topics),
+                        minutes=minutes or 30,
+                        deadline=due,
+                        target=target,
+                    ),
+                    [data["quiz"][i]["explanation"][:350] for i in mistakes],
+                )
+                turn = result(describe(schedule))
+                turn["results"][0].data["goal"] = schedule
+                return turn
             return result(
                 "Review these answers from your latest quiz.\n"
                 + "\n".join(
@@ -175,11 +204,23 @@ def goal_turn(db, owner, conversation, document_id, question):
         q,
         re.IGNORECASE,
     )
+    if (
+        not replan
+        and TIME.search(q)
+        and re.fullmatch(
+            r"i (?:now )?(?:only )?(?:have|can study for) (?:only )?(?:\d+(?:\.\d+)?|one|two|three|four|five|six|half)\s*(?:hours?|hrs?|h|minutes?|mins?|m) (?:a day|every day|per day|daily)(?: now)?[., ]+(?:please )?(?:update|adjust|revise|reschedule) my (?:study )?plan",
+            q,
+            re.I,
+        )
+    ):
+        replan = True
     score = re.fullmatch(
         r"i (?:scored|got) (\d{1,3})(?:/100| marks)?(?: in (?:my |a )?(?:mock|test)(?: test)?)?(?:[, ]+(?:and )?(?:struggled with|weak in|weak area is) (.{1,100}))?",
         q,
         re.IGNORECASE,
     )
+    if score and re.fullmatch(r"i got \d{1,3}", q, re.I):
+        score = None
     progress = re.fullmatch(
         r"(?:what (?:should|do|can) i study today|what(?:'s| is) next|show my (?:study )?(?:plan|progress)|what have i completed(?: this week)?|how am i doing)",
         q,
@@ -240,8 +281,20 @@ def goal_turn(db, owner, conversation, document_id, question):
                 + (", ".join(s["topic"] for s in completed) or "No sessions yet."),
                 goal,
             )
+        scoreline = ""
+        if goal.score is not None:
+            scoreline = f"Latest score {goal.score}/100."
+            if goal.target is not None:
+                gap = goal.target - goal.score
+                scoreline += (
+                    f" {gap} more marks to reach {goal.target}."
+                    if gap > 0
+                    else " Target reached."
+                )
+            scoreline += "\n"
         return result(
             f"{len(completed)} of {len(goal.sessions)} sessions complete.\n"
+            + scoreline
             + next_step(goal),
             goal,
         )

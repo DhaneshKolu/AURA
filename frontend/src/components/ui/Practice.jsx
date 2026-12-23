@@ -17,7 +17,7 @@ function focusStep(ref, showActions) {
   });
 }
 
-export default function Practice({ questions, messageId, attempt }) {
+export default function Practice({ questions, messageId, attempt, onReview }) {
   const [round, setRound] = useState(
     () => attempt?.round ?? questions.map((_, i) => i),
   );
@@ -180,6 +180,19 @@ export default function Practice({ questions, messageId, attempt }) {
                 {completed - missed.length} of {round.length} correct
               </p>
               <div className="practiceActions">
+                {missed.length > 0 && onReview && (
+                  <button
+                    disabled={saving}
+                    onClick={() =>
+                      onReview(
+                        "Create a study plan from my missed quiz questions",
+                        true,
+                      )
+                    }
+                  >
+                    Plan a review
+                  </button>
+                )}
                 {missed.length > 0 && (
                   <button
                     disabled={saving}

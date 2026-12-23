@@ -221,3 +221,26 @@ class GoalTests(StudyCase):
         self.assertEqual(
             self.client.put(url, json=dict(action="retry", version=1)).status_code, 409
         )
+
+    def test_daily_budget_change_in_an_ordinary_followup(self):
+        response = self.ask("Make me a 5-day plan to study algorithms")
+        cid = response["conversation_id"]
+        self.ask(
+            "I only have 30 minutes a day now. Update my plan.", conversation_id=cid
+        )
+        current = self.client.get(f"goals/{response['goal_id']}").json()
+        self.assertEqual(current["minutes"], 30)
+        self.assertEqual(current["title"], "algorithms")
+        self.assertEqual(len(current["sessions"]), 5)
+        self.assertTrue(all(s["minutes"] == 30 for s in current["sessions"]))
+        self.delay.assert_not_called()
+        self.generate.assert_not_called()
+
+    def test_chat_only_fetches_its_own_plans(self):
+        self.create()
+        chat = self.ask("Create a study plan for TOC")
+        path = f"goals?conversation_id={chat['conversation_id']}"
+        rows = self.client.get(path).json()
+        self.assertEqual([g["id"] for g in rows], [chat["goal_id"]])
+        self.login(2)
+        self.assertEqual(self.client.get(path).json(), [])

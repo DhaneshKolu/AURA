@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.health import router as health_router
+from app.api.v1.insights import router as insights_router
 
 from app.auth.router import router as auth_router
 
@@ -70,3 +71,4 @@ router.include_router(
     memory_router
 )
 router.include_router(goals_router)
+router.include_router(insights_router)

@@ -332,6 +332,7 @@ function Memories() {
       .replaceAll("_", " ");
   }
 
+  const memoryById = new Map(memories.map(m => [m.id, m]));
   const visible = isSearchMode ? memories : memories.filter((memory) => {
     if (view === "HISTORY") return ["SUPERSEDED", "CONFLICTED"].includes(memory.status);
     if (view === "REVIEW") return memory.suggested_for_archive;
@@ -645,8 +646,8 @@ function Memories() {
                     isDark={isDark}
                     key={memory.id}
                     memory={memory}
-                    replacement={memory.superseded_by_id && memories.find(m => m.id === memory.superseded_by_id)}
-                    peers={memory.review_ids?.length ? memories.filter(m => memory.review_ids.includes(m.id)) : []}
+                    replacement={memory.superseded_by_id && memoryById.get(memory.superseded_by_id)}
+                    peers={(memory.review_ids || []).map(id => memoryById.get(id)).filter(Boolean)}
                     onDecide={decide}
                     onArchive={() => toggleArchive(memory)}
                     changing={changingId !== null}

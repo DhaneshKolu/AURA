@@ -8,12 +8,12 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import PageShell from "../components/ui/PageShell";
+import { GoalSessions } from "../components/ui/GoalSessions";
 import {
-  GoalSessions,
   goalDate,
   goalError,
   useGoalChanges,
-} from "../components/ui/GoalSessions";
+} from "../components/ui/goalState";
 import api from "../api/client";
 
 function Budget({ goal }) {

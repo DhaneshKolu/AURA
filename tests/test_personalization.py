@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from test_memory_flow import StudyCase
+
 from app.services.memory_conflict_resolution import MemoryConflictResolutionService
 from app.services.retrieval_service import RetrievalService
 from app.workers import tasks
@@ -168,3 +169,26 @@ class KnowledgeTests(StudyCase):
                 )
         self.assertEqual(self.memories()[key]["access_count"], 0)
         self.delay.assert_not_called()
+
+    def test_single_current_study_goal_is_used_only_when_requested(self):
+        self.client.post(
+            "goals", json={"title": "GATE computer networks", "target": 72}
+        )
+        self.login(2)
+        self.client.post("goals", json={"title": "Other account"})
+        self.login(1)
+        doc = self.study_document()
+        with self.sessions() as db:
+            sources = RetrievalService().get_all_user_chunks(db, 1, doc)
+        with patch.object(RetrievalService, "search", return_value=sources):
+            for question, personal in [
+                ("Explain TCP based on my current study goal", True),
+                ("Explain TCP based on my career goals", False),
+                ("Explain TCP", False),
+            ]:
+                response = self.client.post("chat", json={"question": question})
+                self.assertEqual(response.status_code, 200, response.text)
+                prompt = self.generate.call_args.args[0]
+                self.assertEqual("GATE computer networks" in prompt, personal)
+                self.assertNotIn("Other account", prompt)
+                self.assertNotIn("72", prompt)

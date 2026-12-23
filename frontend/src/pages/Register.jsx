@@ -30,13 +30,13 @@ function Register() {
     try {
       await register(email, password);
 
-      navigate("/login");
+      navigate("/login", { replace: true, state: { registered: email } });
     } catch (error) {
       const message =
         error.response?.data?.detail ||
         "Unable to create account. Please try again.";
 
-      setError(message);
+      setError(Array.isArray(message) ? message.map(item => item.msg).join(" ") : message);
     } finally {
       setLoading(false);
     }
@@ -75,7 +75,7 @@ function Register() {
             </p>
 
             {error && (
-              <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+              <div role="alert" className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300">
                 {error}
               </div>
             )}
@@ -86,7 +86,7 @@ function Register() {
             >
               {/* Email */}
               <div>
-                <label className="mb-2 block text-xs font-medium text-white/60">
+                <label htmlFor="email" className="mb-2 block text-xs font-medium text-white/70">
                   Email
                 </label>
 
@@ -97,7 +97,7 @@ function Register() {
                   />
 
                   <input
-                    type="email"
+                    id="email" autoComplete="username" type="email"
                     value={email}
                     onChange={(event) =>
                       setEmail(event.target.value)
@@ -111,7 +111,7 @@ function Register() {
 
               {/* Password */}
               <div>
-                <label className="mb-2 block text-xs font-medium text-white/60">
+                <label htmlFor="password" className="mb-2 block text-xs font-medium text-white/70">
                   Password
                 </label>
 
@@ -122,7 +122,7 @@ function Register() {
                   />
 
                   <input
-                    type="password"
+                    id="password" autoComplete="new-password" type="password"
                     value={password}
                     onChange={(event) =>
                       setPassword(event.target.value)

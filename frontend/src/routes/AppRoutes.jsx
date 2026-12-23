@@ -10,6 +10,7 @@ const Documents = lazy(() => import("../pages/Documents"));
 const DocumentDetails = lazy(() => import("../pages/DocumentDetails"));
 const Memories = lazy(() => import("../pages/Memories"));
 const Agent = lazy(() => import("../pages/Agent"));
+const Insights = lazy(() => import("../pages/Insights"));
 const Goals = lazy(() => import("../pages/Goals"));
 const History = lazy(() => import("../pages/History"));
 const Settings = lazy(() => import("../pages/Settings"));
@@ -28,6 +29,7 @@ export default function AppRoutes() {
           <Route path="/app/documents/:documentId" element={<DocumentDetails />} />
           <Route path="/app/documents/:documentId/chat" element={<Agent key={location.pathname} />} />
           <Route path="/app/history" element={<History />} />
+          <Route path="/app/insights" element={<Insights />} />
           <Route path="/app/goals" element={<Goals />} />
           <Route path="/app/memories" element={<Memories />} />
           <Route path="/app/settings" element={<Settings />} />

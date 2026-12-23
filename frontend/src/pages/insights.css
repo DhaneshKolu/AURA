@@ -1,0 +1,117 @@
+.insights,
+.insightSplit,
+.insightCards {
+  display: grid;
+  gap: 18px;
+}
+.insights {
+  grid-template-columns: minmax(0, 1fr);
+}
+.insights header {
+  margin-bottom: 3px;
+}
+.insightSplit {
+  grid-template-columns: repeat(auto-fit, minmax(min(305px, 100%), 1fr));
+}
+.insightCards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.insightCards article {
+  gap: 6px;
+  padding: clamp(12px, 1.6vw, 22px);
+}
+.insightCards strong {
+  font-size: clamp(24px, 2.1vw, 34px);
+  letter-spacing: -0.04em;
+}
+.insights h3 {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+.insights dl {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: auto auto;
+  align-self: start;
+}
+.insights dl > div {
+  display: contents;
+}
+.insights dd {
+  text-align: right;
+  color: var(--accent);
+  font-weight: 700;
+}
+.insightChart {
+  display: grid;
+  height: 148px;
+  gap: clamp(2px, 1.2vw, 18px);
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+}
+.goalsPage.insights .insightChart button {
+  min-width: 0;
+  border: none;
+  background: none;
+  padding: 0;
+  display: flex;
+  justify-content: end;
+  flex-direction: column;
+}
+.goalsPage.insights .insightChart button span {
+  min-height: 3px;
+  width: 100%;
+  background: var(--accent);
+  opacity: 0.56;
+  border-radius: 7px 7px 2px 2px;
+}
+.goalsPage.insights .insightChart button[aria-pressed="true"] span {
+  opacity: 1;
+}
+.insightLine {
+  padding: 8px 0;
+}
+.insights table {
+  text-align: right;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.insights th:first-child {
+  text-align: left;
+  text-transform: capitalize;
+}
+.insights td,
+.insights th {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 3px;
+}
+.insights thead {
+  color: var(--soft);
+}
+@media (max-width: 1000px) {
+  .insightCards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 510px) {
+  .insights table {
+    font-size: 12px;
+  }
+  .insightChart small {
+    font-size: 10px;
+  }
+}
+.insightChart small {
+  white-space: nowrap;
+}
+.insights .goalPanel {
+  grid-template-columns: minmax(0, 1fr);
+}
+.insightChart {
+  min-width: 0;
+}
+@media (max-width: 510px) {
+  .insightChart {
+    gap: 3px;
+  }
+}

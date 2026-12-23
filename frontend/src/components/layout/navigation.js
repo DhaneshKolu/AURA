@@ -1,5 +1,6 @@
 import {
   LayoutGrid,
+  ChartNoAxesCombined,
   Target,
   Files,
   Brain,
@@ -14,6 +15,7 @@ export const pages = [
   ["Documents", "/app/documents", Files],
   ["Memories", "/app/memories", Brain],
   ["History", "/app/history", History],
+  ["Insights", "/app/insights", ChartNoAxesCombined],
   ["Settings", "/app/settings", Settings2],
 ];
 export function thread(c) {

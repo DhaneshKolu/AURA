@@ -42,7 +42,7 @@ def task_filter(query):
             r"my (?:preferred |usual )?(?:learning style|style|preferences|format)",
             "style",
         ),
-        (r"my (?:current |career )?goals?", "goal"),
+        (r"my (?:current )?(?:study |career )?goals?", "goal"),
         (r"my (?:current )?projects?", "project"),
         (r"my (?:existing )?(?:knowledge|skills?|experience|level)", "skill"),
     ):

@@ -104,3 +104,29 @@ def review_peers(row, active):
         and relationship(row.memory_type, peer.content, row.content)
         in {"replace", "review"}
     ]
+
+
+def review_index(rows):
+    """Reparse active claims only in categories with pending changes."""
+    groups = {}
+    pending = {row.memory_type for row in rows if row.status == "CONFLICTED"}
+    for row in rows:
+        if row.status == "ACTIVE" and row.memory_type in pending:
+            info = claim(row.memory_type, row.content)
+            if info:
+                groups.setdefault((row.memory_type, info.field), []).append(
+                    (info, row.id)
+                )
+    result = {}
+    for row in rows:
+        if row.status != "CONFLICTED":
+            continue
+        info = claim(row.memory_type, row.content)
+        result[row.id] = []
+        if info and (info.changed or row.memory_type == "FACT"):
+            result[row.id] = [
+                key
+                for old, key in groups.get((row.memory_type, info.field), [])
+                if old.value.casefold() != info.value.casefold()
+            ]
+    return result

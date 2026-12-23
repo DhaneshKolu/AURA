@@ -42,13 +42,18 @@ def view(goal):
 
 
 @router.get("")
-def goals(db=Depends(get_db), user=Depends(get_current_user)):
+def goals(
+    conversation_id: int | None = None,
+    db=Depends(get_db),
+    user=Depends(get_current_user),
+):
+    stmt = select(StudyGoal).filter_by(user_id=user.id)
+    if conversation_id is not None:
+        stmt = stmt.filter_by(conversation_id=conversation_id)
     return [
         view(g)
         for g in db.scalars(
-            select(StudyGoal)
-            .filter_by(user_id=user.id)
-            .order_by(StudyGoal.updated_at.desc(), StudyGoal.id.desc())
+            stmt.order_by(StudyGoal.updated_at.desc(), StudyGoal.id.desc())
         )
     ]
 
@@ -100,6 +105,8 @@ def practice(
     if state["version"] != data.version:
         raise HTTPException(409, "Quiz progress changed. Reload to continue.")
     order, answers = state["round"], state["answers"]
+    total = state.get("total", len(answers))
+    right = state.get("right", sum(a["correct"] for a in answers))
     if data.action == "answer":
         if len(answers) >= len(order) or data.index != order[len(answers)]:
             raise HTTPException(409, "Answer the current question first.")
@@ -112,6 +119,8 @@ def practice(
             if item["options"]
             else value.strip().casefold() == item["correct_answer"].casefold()
         )
+        total += 1
+        right += int(correct)
         answers = [*answers, dict(index=data.index, choice=value, correct=correct)]
     elif data.action == "retry":
         missed = [a["index"] for a in answers if not a["correct"]]
@@ -120,7 +129,9 @@ def practice(
         order, answers = missed, []
     else:
         order, answers = full, []
-    state = dict(version=data.version + 1, round=order, answers=answers)
+    state = dict(
+        version=data.version + 1, round=order, answers=answers, total=total, right=right
+    )
     # PostgreSQL locks the row. The compare-and-set also guards SQLite, where
     # SELECT FOR UPDATE is ignored.
     version = Message.study_data["attempt"]["version"].as_integer()

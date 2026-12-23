@@ -1,26 +1,26 @@
-from app.services.personalization import opt_out
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from app.agent.service import AgentService
 from app.auth.dependencies import get_current_user
 from app.chat.followup import local_turn
-from app.goals.conversation import goal_turn
-from sqlalchemy.orm.exc import StaleDataError
 from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
 from app.chat.turns import replay, request_key, study_data
 from app.core.profiler import logger, profile
 from app.database.base import utc_now_naive
 from app.database.session import get_db
+from app.goals.conversation import goal_turn
 from app.models.conversation import Conversation
 from app.models.document import Document, DocumentStatus
 from app.models.message import Message
 from app.models.user import User
 from app.services.memory_eligibility import MemoryEligibilityService
+from app.services.personalization import opt_out
 from app.workers.tasks import process_memory
 
 router = APIRouter(

@@ -21,10 +21,17 @@ class AgentPlanner:
         ):
             return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
 
-        if query_lower.startswith("track my goal of ") or (
-            query_lower.startswith("i am preparing for ")
-            and "target" in query_lower
-            and re.search(r"\b(?:daily|every day|per day|a day)\b", query_lower)
+        if (
+            re.match(
+                r"^(?:please )?(?:make|build|create|give) (?:me )?(?:a |my )?(?:\d+[ -]day )?plan (?:for|to study) ",
+                query_lower,
+            )
+            or query_lower.startswith("track my goal of ")
+            or (
+                query_lower.startswith("i am preparing for ")
+                and "target" in query_lower
+                and re.search(r"\b(?:daily|every day|per day|a day)\b", query_lower)
+            )
         ):
             return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
         practice = practice_request(query)
