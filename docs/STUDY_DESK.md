@@ -1,5 +1,7 @@
 # AURA study desk handoff
 
+Start with [Stages 17–24](STUDY_STAGES.md) for the current update, launcher, walkthrough and evaluation. Migration `a8c21e610917` adds persistent study goals after the message migration below.
+
 Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and run `python -m alembic upgrade head` before starting the updated API. Restart FastAPI and the Celery worker at the same revision and rebuild or refresh the frontend. Migration `f04c70be8012` adds two nullable message columns and a unique request index. Downgrading removes saved practice data and retry identifiers but keeps message text.
 
 ## One-time Windows sync
@@ -47,16 +49,16 @@ For broader practice, use **Quiz me** or **Flashcards**. “Can you quiz me?” 
 
 Short notes can produce one to five practice items. If three distinct distractors are unavailable, type the missing word or choose **Reveal**. Matching ignores case and surrounding spaces. Reveal counts as a miss. **Retry missed** repeats only mistakes from the last round and preserves original question numbers. **Restart quiz** restores the full set. Explicit MCQ requests still require four choices. Broader requests may call Ollama when no usable items can be extracted.
 
-Update the frontend and backend together. In a quiz item, an empty `options` array means typed input. Multiple-choice items retain four distinct options. No new database migration is required for these practice changes.
+Update the frontend and backend together. In a quiz item, an empty `options` array means typed input. Multiple-choice items retain four distinct options. The new goal features require the current migration.
 
 ## Resume and retry
 
-- Send “Quiz me”, refresh the conversation and answer a question. Ask “Explain question 2” or “Show card 3” after a deck. These requests read the most recent matching activity within ten assistant turns, stopping at a change in file scope or legacy message. They show the saved explanation without model inference. Quiz progress and checked tasks reset on refresh.
+- Send “Quiz me”, refresh the conversation and answer a question. Ask “Explain question 2” or “Show card 3” after a deck. These requests read the most recent matching activity within ten assistant turns, stopping at a change in file scope or legacy message. They show the saved explanation without model inference. Submitted quiz answers and checkmarks on saved plans persist after refresh. Sample checklists are temporary.
 - New answers retain quiz options, flashcards, timings and passage references. History resolves references against currently available owned files. Older answers remain readable as text. A deleted or unavailable passage can be missing from history.
 - Stop waiting cancels the browser request. The server may still finish. Retry reuses the same UUID and request body in the open desk. Repeated requests can compute concurrently but only one complete pair is saved. A changed request with a reused UUID returns 409. Clients omitting `request_id` do not get deduplication.
 - A failed tool returning an HTTP error leaves the conversation and file selection unchanged in storage. A stale or inaccessible conversation ID returns 404.
 
-## Verification on this branch
+## Earlier verification at the practice milestone
 
 384 tests passed on SQLite and disposable PostgreSQL. The migration was upgraded, downgraded one revision and reapplied. A ranked semantic search test checks that multiple matches require one SQL lookup including file and owner checks. Chromium checks at 1366 and 390 pixels used simulated API responses for stop, retry, reload and quiz interaction.
 

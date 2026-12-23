@@ -4,6 +4,10 @@ Adaptive Unified Reasoning Architecture for Personalized AI Agents
 
 AURA answers questions about uploaded documents and personal memories. It keeps original memories in PostgreSQL, uses Qdrant for semantic search, and runs extraction and consolidation through Celery. The React client includes chat, document management, history, and controls for reviewing and restoring memories.
 
+## Study Desk update
+
+[Stages 17–24](docs/STUDY_STAGES.md) covers the Windows update, new database migration, saved goals, quiz progress, personalization and measured performance. For an existing installation, stop old app processes, sync the branch, back up PostgreSQL and run `python -m alembic upgrade head`. Start your local dependencies, then use `python -m scripts.study_desk --start` to launch the API, worker and frontend together. The manual commands below remain available.
+
 ## Workspace
 
 Use **Ctrl+K** to open recent files, conversations or pages. The dashboard refreshes while visible. Expand **Adaptive recall** to see how current activity changes the working set and context budget. See the [workspace guide](docs/WORKSPACE.md) for controls, allocation experiments, optional maintenance and store checks.

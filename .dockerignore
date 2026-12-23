@@ -7,3 +7,13 @@ frontend/node_modules
 frontend/dist
 storage/documents/*
 .env
+.env.*
+!.env.example
+*.log
+*.patch
+*.bundle
+*.db
+*.sqlite*
+*.zip
+*results*.txt
+evaluation/results/

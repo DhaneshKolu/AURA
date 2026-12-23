@@ -53,9 +53,17 @@ def main():
         return
     if git("merge-base", head, tip) == head:
         require(
-            not git("status", "--porcelain", "-uno"), "Save your local edits first."
+            not git("diff", "--name-only", "--cached"), "The index has staged changes."
         )
-        git("merge", "--ff-only", tip)
+        # Accept unrelated benchmark edits. Explicitly protect ignored files,
+        # including any local file where the incoming branch adds a path.
+        incoming = git("diff", "--no-renames", "--name-only", head, tip).splitlines()
+        if incoming:
+            edited = git("diff", "--name-only", "--", *incoming)
+            untracked = git("ls-files", "--others", "--", *incoming)
+            conflicts = "\n".join(name for name in (edited, untracked) if name)
+            require(not conflicts, "Local files overlap incoming changes:\n" + conflicts)
+        git("merge", "--ff-only", "--no-overwrite-ignore", tip)
     else:
         require(
             head == BUNDLE, "Unrecognized local commits. Your branch was left alone."
