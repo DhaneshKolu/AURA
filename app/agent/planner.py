@@ -1,9 +1,10 @@
 import re
 
 from app.agent.schemas import AgentPlan, PlanStep
+from app.services.conversation_intents import document_intent
 from app.services.memory_intent import MemoryIntentService
-from app.services.quiz_practice import practice_request
 from app.services.personalization import opt_out, task_filter
+from app.services.quiz_practice import practice_request
 
 
 class AgentPlanner:
@@ -34,6 +35,18 @@ class AgentPlanner:
             )
         ):
             return AgentPlan(steps=[PlanStep(tool_name="study_plan")])
+        # A file overview has no topical search terms. Sample the selected
+        # document directly instead of embedding the words "this PDF".
+        if intent := document_intent(query):
+            return AgentPlan(
+                steps=[
+                    PlanStep(
+                        tool_name="document_search",
+                        metadata={"retrieval_mode": "general"},
+                    ),
+                    PlanStep(tool_name="summarize", metadata={"intent": intent}),
+                ]
+            )
         practice = practice_request(query)
         if practice and not practice.from_answer:
             return AgentPlan(

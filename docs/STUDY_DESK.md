@@ -4,6 +4,28 @@ Start with [Stages 17–24](STUDY_STAGES.md) for the current update, launcher, w
 
 Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and run `python -m alembic upgrade head` before starting the updated API. Restart FastAPI and the Celery worker at the same revision and rebuild or refresh the frontend. Migration `f04c70be8012` adds two nullable message columns and a unique request index. Downgrading removes saved practice data and retry identifiers but keeps message text.
 
+## Conversation and PDF update
+
+If the stages 17–24 launcher is already installed, stop it with Ctrl+C, then run the following in the existing virtual environment on the study branch. This update adds no migration or dependency. Existing indexed files remain usable.
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -eq 0) { python -m scripts.study_desk --start }
+```
+
+Start a fresh conversation and try these checks.
+
+| Request | Expected behavior |
+|---|---|
+| Hello, my name is Mira | A local greeting appears. The worker receives the disclosure after the reply. An immediate name question can use the previous turn while the worker is pending. |
+| What is this PDF about? | AURA samples the selected file directly. An overview uses recognizable numbered sections and topic labels when available. |
+| Summarize this PDF | A quick summary favors complete statements and omits broken table entries when it can find readable prose. Click a bracketed number to inspect the supporting passage beside the answer. |
+| Explain that more simply | For an outline, AURA rechecks the cited passages and restates common relationships locally. Other answers can require Ollama. |
+| Quiz me on that | Questions come from the cited passages. AURA asks for a short typed answer when the passage lacks plausible alternatives. |
+| Write a detailed summary of my documents | Ollama gets one bounded request. Common refusals, missing or out-of-range citations, an unrelated response with no term overlap, or a timeout leave the source summary available. Check Timing breakdown to see which path ran. |
+
+The overview and quick summary sample up to 32 positions and return up to six source passages. Long documents can have additional sections. English headings, flattened tables and common mathematical expressions are recognized heuristically. A failed rewrite check protects against some common generation failures and does not verify each factual claim. If a selected document has no semantic match for a short named topic, AURA checks that file for the literal phrase. If neither lookup finds evidence, it suggests a more specific search without calling Ollama.
+
 ## One-time Windows sync
 
 Only for an existing `phase2/study-desk-quality` checkout at `10b6f79` with the UTC, live tuning and encoder warmup changes applied. New clones can switch directly to the GitHub branch. In PowerShell, from the repository root, fetch the branch and review [the sync helper](../scripts/sync_study_desk.py) before running it.
@@ -35,7 +57,7 @@ Ask “What is TCP?”, “How does it work?”, “What is UDP?”, “Compare 
 
 ## Contextual follow-ups
 
-After a document answer or summary, use Explain simply or Shorten, or ask “Explain that in more detail”. The latest assistant turn must have source references and match the current file selection. AURA checks the passages again, sends at most four 850-character excerpts and 450 characters of the last answer to Ollama, and requests up to 180 output tokens with a 35-second request timeout. On model failure it displays excerpts. Missing references or a scope change prompt a clarification. New topic questions still go through normal retrieval.
+After a document answer or summary, use Explain simply or Shorten, or ask “Explain that in more detail”. The latest assistant turn must have source references and match the current file selection. AURA resolves the citations again. For recognized section outlines it can shorten or simplify up to six source passages locally. For other rewrites it sends Ollama up to four numbered quotations of 440 characters each and a short topic drawn from the original questions. It excludes generated answers from the evidence. The request allows 180 output tokens and a 35-second timeout. On model failure it displays excerpts. Missing references or a scope change prompt a clarification. New topic questions still go through normal retrieval.
 
 Short personal statements recognized by the rule-based memory extractor, such as “I am learning Redis”, receive an immediate acknowledgement. Background processing still decides what gets stored. Check Memories to verify storage. Acknowledgement alone does not confirm that the worker ran.
 
@@ -43,11 +65,11 @@ In an earlier 15-request SQLite test per action with unique request IDs and simu
 
 ## Practice from an answer
 
-After a sourced document answer, summary or rewrite, choose **Quiz on this** or **Cards from this**. You can also type “Quiz me on that” or “Make flashcards from this”. AURA checks the latest answer's file selection and resolves its citations against the current user's available documents. It uses up to the requested retrieval depth from those passages, which may include details beyond the answer. It never turns generated prose into study material. If the sources are missing or unsuitable, it asks for more context. This path uses neither semantic search nor Ollama.
+After a sourced document answer, summary or rewrite, choose **Quiz on this** or **Cards from this**. You can also type “Quiz me on that” or “Make flashcards from this”. AURA checks the latest answer's file selection and resolves its citations against the current user's available documents. It uses up to six of those passages, which may include details beyond the answer. It never turns generated prose into study material. If the sources are missing or unsuitable, it asks for more context. This path uses neither semantic search nor Ollama.
 
 For broader practice, use **Quiz me** or **Flashcards**. “Can you quiz me?” and “Please make flash cards from my notes” also use sampled passages. A named topic like “Quiz me on TCP” still uses topic search. While a selected file is indexing, requests needing vector search return HTTP 409 without saving a turn. Retry when ready. General practice and summaries can begin once the file has text.
 
-Short notes can produce one to five practice items. If three distinct distractors are unavailable, type the missing word or choose **Reveal**. Matching ignores case and surrounding spaces. Reveal counts as a miss. **Retry missed** repeats only mistakes from the last round and preserves original question numbers. **Restart quiz** restores the full set. Explicit MCQ requests still require four choices. Broader requests may call Ollama when no usable items can be extracted.
+Short notes can produce one to five practice items. When three distinct distractors of the same answer type are unavailable in a section or passage, type the answer or choose **Reveal**. Matching ignores case, surrounding spaces and extra spaces around operators and parentheses. Reveal counts as a miss. **Retry missed** repeats only mistakes from the last round and preserves original question numbers. **Restart quiz** restores the full set. Explicit MCQ requests still require four choices. Broader requests may call Ollama when no usable items can be extracted.
 
 Update the frontend and backend together. In a quiz item, an empty `options` array means typed input. Multiple-choice items retain four distinct options. The new goal features require the current migration.
 
@@ -57,6 +79,10 @@ Update the frontend and backend together. In a quiz item, an empty `options` arr
 - New answers retain quiz options, flashcards, timings and passage references. History resolves references against currently available owned files. Older answers remain readable as text. A deleted or unavailable passage can be missing from history.
 - Stop waiting cancels the browser request. The server may still finish. Retry reuses the same UUID and request body in the open desk. Repeated requests can compute concurrently but only one complete pair is saved. A changed request with a reused UUID returns 409. Clients omitting `request_id` do not get deduplication.
 - A failed tool returning an HTTP error leaves the conversation and file selection unchanged in storage. A stale or inaccessible conversation ID returns 404.
+
+## Conversation regression checks
+
+Run `python -m unittest discover -s tests -p test_conversation_quality.py` to exercise the authenticated chat flow using synthetic study notes. The tests cover file selection, a final section spanning two passages, a simulated refusal, malformed equations, literal topic matching, saved name isolation and typed quiz scoring. They require no live model. The browser walkthrough also checks that a citation expands in place and can be closed again.
 
 ## Earlier verification at the practice milestone
 
@@ -74,7 +100,7 @@ The isolated adaptive ranking evaluation used 15 synthetic questions, lexical ve
 
 1. Open Workspace and send “Create a study plan for me”. A new account gets a seven-day template. For a different duration try “Create a 3-day study plan for computer networks”. Schedules use a suggested 45 minutes per day and support 1–30 days.
 2. Upload a PDF, DOCX, Markdown or text file inside the conversation. While text is ready and vectors are indexing, try Summarize. Expand the source passages. Use AI summary for a short synthesis. On timeout AURA shows the extracts.
-3. Try Quiz me and Flashcards. For text with enough distinct English sentences these use cloze practice. Short passages may require Ollama. Select a second file, send another message and refresh. Check the conversation ID stays the same.
+3. Try Quiz me and Flashcards. For text with enough distinct English sentences these use concept questions or fill-in-the-blank practice. Short passages may require Ollama. Select a second file, send another message and refresh. Check the conversation ID stays the same.
 4. Use All files to remove a file restriction. The last scope sent is saved on the conversation. A plan can use passages from the selected file. Without an explicit topic or selected file, it looks for an active first-person learning statement. The schedule is a template with practice prompts. It does not infer exam deadlines.
 5. Try “I am learning Redis.” Wait for the worker to finish. Ask “What am I learning?” in another conversation. Verify the entry in Memories and check its access count. This checks storage across sessions.
 

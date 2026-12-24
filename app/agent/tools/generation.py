@@ -1,4 +1,5 @@
 import asyncio
+
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.llm_service import LLMService
@@ -70,6 +71,20 @@ class GenerationTool(AgentTool):
                     data={
                         "answer": "I couldn't find a matching active memory. You can tell me what to remember."
                     },
+                )
+
+            elif (
+                "chunks" in context.metadata
+                and not context.metadata["chunks"]
+                and not context.metadata.get("memories")
+            ):
+                return ToolResult(
+                    self.name,
+                    True,
+                    data={
+                        "answer": "I couldn’t find a matching passage. Try a term from your notes or ask for a file overview."
+                    },
+                    metadata={"method": "local"},
                 )
 
             if context.metadata.get("fact_field"):

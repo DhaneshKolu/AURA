@@ -1,6 +1,16 @@
 import api from "../../api/client";
 import { useRef, useState } from "react";
 
+function normalizeAnswer(value) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replaceAll("’", "'")
+    .replaceAll("−", "-")
+    .replace(/\s+/g, " ")
+    .replace(/\s*([-+*/()])\s*/g, "$1");
+}
+
 // Keep focus and the next action visible without scrolling the page behind the desk.
 function focusStep(ref, showActions) {
   requestAnimationFrame(() => {
@@ -66,7 +76,7 @@ export default function Practice({ questions, messageId, attempt, onReview }) {
   const completed = index + Number(answered);
   const correct = (value) =>
     typed
-      ? value.trim().toLowerCase() === item.correct_answer.toLowerCase()
+      ? normalizeAnswer(value) === normalizeAnswer(item.correct_answer)
       : value === item.correct_answer;
 
   async function check(value) {
@@ -105,7 +115,9 @@ export default function Practice({ questions, messageId, attempt, onReview }) {
             : `Review ${index + 1} / ${round.length} · Question ${round[index] + 1}`}
         </span>
         <span>
-          {saving ? "Saving…" : completed - missed.length + " correct"}
+          {saving
+            ? "Saving…"
+            : "Score · " + (completed - missed.length) + " correct"}
         </span>
       </div>
       <progress
@@ -125,9 +137,15 @@ export default function Practice({ questions, messageId, attempt, onReview }) {
           }}
         >
           <input
-            aria-label="Missing word"
+            aria-label={
+              item.question.includes("____") ? "Missing word" : "Your answer"
+            }
             maxLength={1000}
-            placeholder="Type the missing word"
+            placeholder={
+              item.question.includes("____")
+                ? "Type the missing word"
+                : "Type your answer"
+            }
             autoComplete="off"
             spellCheck={false}
             disabled={answered || saving}

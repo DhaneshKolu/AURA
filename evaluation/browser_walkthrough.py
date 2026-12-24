@@ -104,6 +104,28 @@ def walk(browser, width):
         print(width, "goal lifecycle OK", flush=True)
         page.goto(ORIGIN + "/app/agent")
         ask = page.get_by_label("Ask AURA")
+        ask.fill("Hello, my name is Mira")
+        ask.press("Enter")
+        expect(page.get_by_text("Hi Mira!", exact=False)).to_be_visible()
+        ask.fill("what is this pdf says about?")
+        ask.press("Enter")
+        expect(
+            page.get_by_text("Here’s what the document covers", exact=False)
+        ).to_be_visible()
+        expect(
+            page.get_by_text("TCP delivers ordered data", exact=False).first
+        ).to_be_visible()
+        source = page.get_by_role("button", name="Source 1, notes.txt, passage 1").first
+        source.click()
+        expect(page.locator(".inlinePassage")).to_contain_text(
+            "TCP delivers ordered data"
+        )
+        check_width()
+        source.click()
+        expect(page.locator(".inlinePassage")).to_have_count(0)
+        case.generate.assert_not_called()
+        check_width()
+        print(width, "greeting and file overview OK", flush=True)
         ask.fill("Create a 3-day study plan for Networks with 2 hours per day")
         ask.press("Enter")
         page.locator(".inlineGoal input").first.click()
@@ -118,7 +140,7 @@ def walk(browser, width):
         page.goto(
             ORIGIN + f"/app/documents/{doc}/chat?conversation={quiz['conversation_id']}"
         )
-        word = page.get_by_label("Missing word")
+        word = page.get_by_label("Your answer")
         word.fill("wrong")
         button("Check").click()
         button("Next question →").click()

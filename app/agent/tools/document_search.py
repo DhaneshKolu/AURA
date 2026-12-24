@@ -1,23 +1,21 @@
 import asyncio
+
 from sqlalchemy.orm import Session
 
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
+from app.services.conversation_intents import literal_topic
 from app.services.retrieval_service import RetrievalService
 
 
 class DocumentSearchTool(AgentTool):
-
     @property
     def name(self) -> str:
         return "document_search"
 
     @property
     def description(self) -> str:
-        return (
-            "Search the user's uploaded documents "
-            "for relevant information."
-        )
+        return "Search the user's uploaded documents for relevant information."
 
     async def execute(
         self,
@@ -38,7 +36,6 @@ class DocumentSearchTool(AgentTool):
             )
 
             if retrieval_mode == "general":
-
                 results = retrieval_service.get_all_user_chunks(
                     db=db,
                     user_id=context.user_id,
@@ -46,7 +43,6 @@ class DocumentSearchTool(AgentTool):
                 )
 
             else:
-
                 results = retrieval_service.search(
                     db=db,
                     query=context.query,
@@ -55,18 +51,29 @@ class DocumentSearchTool(AgentTool):
                     top_k=context.top_k,
                 )
 
+                if (
+                    not results
+                    and context.document_id
+                    and (topic := literal_topic(context.query))
+                ):
+                    results = retrieval_service.literal_passages(
+                        db, context.user_id, context.document_id, topic, context.top_k
+                    )
+                    if results:
+                        retrieval_mode = "literal"
+
             return ToolResult(
                 tool_name=self.name,
                 success=True,
                 data=results,
                 metadata={
                     "result_count": len(results),
+                    "method": "literal" if retrieval_mode == "literal" else None,
                     "retrieval_mode": retrieval_mode,
                 },
             )
 
         except Exception as e:
-
             return ToolResult(
                 tool_name=self.name,
                 success=False,

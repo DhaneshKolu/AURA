@@ -1,3 +1,4 @@
+import re
 from functools import cached_property
 
 from sqlalchemy import func, select
@@ -83,6 +84,36 @@ class RetrievalService:
             )
 
         return results
+
+    def literal_passages(self, db, user_id, document_id, topic, top_k):
+        """A second chance for a term in one selected file after a vector miss."""
+        if not document_id:
+            return []
+        rows = db.execute(
+            select(DocumentChunk, Document.filename)
+            .join(Document)
+            .where(
+                Document.user_id == user_id,
+                Document.id == document_id,
+                Document.status == DocumentStatus.COMPLETED,
+                DocumentChunk.content.icontains(topic, autoescape=True),
+            )
+            .order_by(DocumentChunk.chunk_index)
+            .limit(2 * top_k)
+        )
+        pattern = re.compile(r"(?<!\w)" + re.escape(topic) + r"(?!\w)", re.I)
+        return [
+            {
+                "document_id": row.document_id,
+                "chunk_id": row.id,
+                "chunk_index": row.chunk_index,
+                "score": None,
+                "filename": name,
+                "content": row.content,
+            }
+            for row, name in rows
+            if pattern.search(row.content)
+        ][:top_k]
 
     # ==================================================
     # GENERAL DOCUMENT RETRIEVAL

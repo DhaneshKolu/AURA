@@ -45,10 +45,77 @@ const followUps = [
   ["Quiz on this", "Quiz me on that"],
   ["Cards from this", "Make flashcards from this"],
 ];
+// Only resolve numbers in a complete citation set. A deleted passage must
+// never shift the remaining reference numbers onto different text.
+function CitedAnswer({ text, sources }) {
+  const [open, select] = useState(null);
+  return (
+    <div className="citedAnswer">
+      {text.split(/\n+/).map((line, row) => {
+        const bullet = line.startsWith("• ");
+        const content = bullet ? line.slice(2) : line;
+        const split = bullet ? content.indexOf(" — ") : -1;
+        function withLinks(value) {
+          return value.split(/(\[\d{1,3}\])/g).map((part, i) => {
+            if (i % 2 === 0) return part;
+            const number = Number(part.slice(1, -1));
+            const source = sources[number - 1];
+            if (!source) return part;
+            const expanded = open?.row === row && open.number === number;
+            return (
+              <button
+                key={i}
+                type="button"
+                className="sourceLink"
+                aria-label={`Source ${number}, ${source.filename}, passage ${source.chunk_index + 1}`}
+                aria-expanded={expanded}
+                onClick={() =>
+                  select(expanded ? null : { row, number, source })
+                }
+              >
+                {part}
+              </button>
+            );
+          });
+        }
+        return (
+          <div key={row} className={bullet ? "studyPoint" : undefined}>
+            {split > 0 ? (
+              <>
+                <strong>{withLinks(content.slice(0, split))}</strong>
+                {withLinks(content.slice(split + 3))}
+              </>
+            ) : (
+              withLinks(content)
+            )}
+            {open?.row === row && (
+              <blockquote className="inlinePassage">
+                <strong>
+                  [{open.number}] {open.source.filename} · passage{" "}
+                  {open.source.chunk_index + 1}
+                </strong>
+                {open.source.content}
+              </blockquote>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Answer({ message, onFollowUp, goal, onSave }) {
   const [copy, setCopy] = useState("Copy");
   const [done, setDone] = useState([]);
   const plan = message.content.includes("day study plan · ");
+  const finalStep = message.steps?.at(-1);
+  const missing =
+    finalStep?.source_count > 0 &&
+    finalStep.source_count !== message.sources?.length;
+  const cited =
+    !missing &&
+    finalStep?.source_count > 0 &&
+    ["summarize", "follow_up", "generate"].includes(finalStep.tool);
   async function save() {
     try {
       await navigator.clipboard.writeText(message.content);
@@ -122,6 +189,8 @@ function Answer({ message, onFollowUp, goal, onSave }) {
             ),
           )}
         </div>
+      ) : cited ? (
+        <CitedAnswer text={message.content} sources={message.sources} />
       ) : (
         <div className="proseAnswer">{message.content}</div>
       )}
@@ -137,6 +206,7 @@ function Answer({ message, onFollowUp, goal, onSave }) {
         )
       )}
       {onFollowUp &&
+        !missing &&
         !!message.sources?.length &&
         ["generate", "summarize", "follow_up"].includes(
           message.steps?.at(-1)?.tool,
@@ -149,7 +219,13 @@ function Answer({ message, onFollowUp, goal, onSave }) {
             ))}
           </div>
         )}
-      {!!message.sources?.length && (
+      {missing && (
+        <small>
+          Some passages are no longer available. Ask again to refresh the
+          sources.
+        </small>
+      )}
+      {!missing && !!message.sources?.length && (
         <details>
           <summary>
             {message.sources.length} source passage
@@ -171,6 +247,22 @@ function Answer({ message, onFollowUp, goal, onSave }) {
           {message.steps.map((step, i) => (
             <p key={i}>
               {step.tool.replaceAll("_", " ")} · {step.duration_ms} ms
+              {step.method && (
+                <small className="block">
+                  {{
+                    local: "Answered locally",
+                    literal: "Exact wording in the selected file",
+                    outline: "From section headings and cited passages",
+                    extractive: "Selected source passages",
+                    source_fallback:
+                      "AI rewrite unavailable · showing cited notes",
+                    model_and_outline: "AI synthesis with source outline",
+                    practice: "From cited passages",
+                    extracts: "From original excerpts",
+                    model: "Generated with Ollama",
+                  }[step.method] ?? step.method.replaceAll("_", " ")}
+                </small>
+              )}
               {step.selected != null && (
                 <small className="block">
                   {step.selected} memories selected

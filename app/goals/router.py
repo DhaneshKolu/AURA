@@ -10,6 +10,7 @@ from app.database.session import get_db
 from app.goals.schedule import apply_change, new_goal, today
 from app.goals.schemas import Answer, Change, GoalCreate
 from app.models import Conversation, Message, StudyGoal
+from app.services.quiz_practice import normalize_answer
 
 router = APIRouter(prefix="/goals", tags=["Goals"])
 
@@ -117,7 +118,7 @@ def practice(
         correct = (
             value == item["correct_answer"]
             if item["options"]
-            else value.strip().casefold() == item["correct_answer"].casefold()
+            else normalize_answer(value) == normalize_answer(item["correct_answer"])
         )
         total += 1
         right += int(correct)

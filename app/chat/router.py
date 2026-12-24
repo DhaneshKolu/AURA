@@ -1,6 +1,6 @@
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -31,6 +31,15 @@ router = APIRouter(
 agent_service = AgentService()
 
 
+def dispatch_memory(user_id, question):
+    try:
+        with profile("chat.memory_task_dispatch"):
+            task = process_memory.delay(user_id=user_id, user_message=question)
+        logger.info("[MEMORY] Task queued | task_id=%s", task.id)
+    except Exception:
+        logger.exception("[MEMORY] Failed to queue memory task")
+
+
 def format_answer(data: dict) -> str:
     """Persist the same readable answer the chat and history views display."""
     if "quiz" in data:
@@ -56,6 +65,7 @@ def format_answer(data: dict) -> str:
 )
 async def chat(
     request: ChatRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -121,7 +131,9 @@ async def chat(
             db, user_id, conversation, document_id, request.question
         )
         if agent_result is None:
-            agent_result = await local_turn(db, conversation, document_id, request)
+            agent_result = await local_turn(
+                db, conversation, document_id, request, user_id
+            )
         if agent_result is None:
             if document and document.status == DocumentStatus.PROCESSING:
                 # Let the same planner decide which free-text requests need vectors.
@@ -204,6 +216,8 @@ async def chat(
                 steps=[
                     {
                         "tool": r.tool_name,
+                        "method": r.metadata.get("method"),
+                        "source_count": len(sources) if r is final and sources else None,
                         "duration_ms": round(r.execution_time_ms, 2),
                         "load_ms": r.metadata.get("load_ms"),
                         "prompt_ms": r.metadata.get("prompt_ms"),
@@ -257,6 +271,8 @@ async def chat(
             not in {
                 "study_plan",
                 "goal_progress",
+                "greeting",
+                "name_recall",
                 "review",
                 "follow_up",
                 "summarize",
@@ -273,21 +289,9 @@ async def chat(
     # --------------------------------------------------
 
     if should_process_memory:
-        try:
-            with profile("chat.memory_task_dispatch"):
-                memory_task = process_memory.delay(
-                    user_id=user_id,
-                    user_message=request.question,
-                )
-
-            logger.info(
-                "[MEMORY] Task queued | task_id=%s",
-                memory_task.id,
-            )
-
-        except Exception:
-            logger.exception("[MEMORY] Failed to queue memory task")
-
+        # The reply is already committed. Broker reconnects must not hold the
+        # greeting or acknowledgement open.
+        background_tasks.add_task(dispatch_memory, user_id, request.question)
     else:
         logger.info("[MEMORY] Skipped by eligibility filter")
     # --------------------------------------------------

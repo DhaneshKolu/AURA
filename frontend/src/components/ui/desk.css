@@ -67,6 +67,44 @@
   white-space: pre-wrap;
   margin: 10px 0 14px;
 }
+.desk .citedAnswer {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 16px;
+}
+.desk .studyPoint {
+  padding-left: 14px;
+  border-left: 2px solid var(--line);
+}
+.desk .studyPoint > strong {
+  display: block;
+}
+.desk .sourceLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--tint);
+  vertical-align: baseline;
+  cursor: pointer;
+}
+.desk .sourceLink:hover,
+.desk .sourceLink[aria-expanded="true"] {
+  outline: 1px solid var(--accent);
+}
+.desk .citedAnswer .inlinePassage {
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 8px 0 2px;
+  padding: 8px 12px;
+  background: var(--wash);
+  color: var(--soft);
+  font-size: 13px;
+}
 .desk details {
   padding-top: 7px;
 }

@@ -39,6 +39,8 @@ class ChatSource(BaseModel):
 
 class ExecutionStep(BaseModel):
     tool: str
+    method: str | None = None
+    source_count: int | None = None
     duration_ms: float
     load_ms: float | None = None
     prompt_ms: float | None = None

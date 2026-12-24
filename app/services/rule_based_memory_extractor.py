@@ -1,8 +1,9 @@
 import re
 
+from app.services.conversation_intents import introduction
+
 
 class RuleBasedMemoryExtractor:
-
     PATTERNS = {
         "FACT": (
             r"i (?:live in|now live in|moved to|have moved to|relocated to|work as|now work as|started working as)\s+.+",
@@ -15,29 +16,23 @@ class RuleBasedMemoryExtractor:
             r"i aspire to\s+.+",
             r"i want to become\s+.+",
         ),
-
         "PREFERENCE": (
             r"i (?:now )?prefer\s+.+",
             r"i no longer prefer\s+.+",
             r"my preference is\s+.+",
         ),
-
         "SKILL": (
             r"i (?:am now skilled in|(?:have )?finished (?:learning|studying))\s+.+",
             r"i am (?:currently )?learning\s+.+",
             r"i am (?:currently )?studying\s+.+",
             r"i am skilled in\s+.+",
         ),
-
         "PROJECT": (
             r"i (?:am working on|have completed|have finished) (?:a |my |the )?project called\s+.+",
             r"i am building\s+.+",
             r"i am developing\s+.+",
         ),
-
-        "INTEREST": (
-            r"i am interested in\s+.+",
-        ),
+        "INTEREST": (r"i am interested in\s+.+",),
     }
 
     UNSAFE_PATTERNS = (
@@ -65,7 +60,7 @@ class RuleBasedMemoryExtractor:
             return None
 
         # Avoid directly extracting quoted statements.
-        if any(char in message for char in ('"', '“', '”', '`')):
+        if any(char in message for char in ('"', "“", "”", "`")):
             return None
 
         # Remove an explicit memory instruction.
@@ -75,6 +70,14 @@ class RuleBasedMemoryExtractor:
             message,
             flags=re.IGNORECASE,
         ).strip()
+
+        if name := introduction(message):
+            return {
+                "should_store": True,
+                "content": f"My name is {name}.",
+                "memory_type": "FACT",
+                "importance_score": 0.5,
+            }
 
         # Handle a recall question followed by a new fact.
         message = re.sub(
@@ -95,15 +98,12 @@ class RuleBasedMemoryExtractor:
             return None
 
         for memory_type, patterns in cls.PATTERNS.items():
-
             for pattern in patterns:
-
                 if re.fullmatch(
                     pattern,
                     message.rstrip("."),
                     flags=re.IGNORECASE,
                 ):
-
                     content = message.rstrip(".")
                     content = content[0].upper() + content[1:]
                     content += "."
