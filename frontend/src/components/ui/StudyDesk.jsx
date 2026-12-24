@@ -45,6 +45,7 @@ const actions = [
   [Sparkles, "AI summary", "Write a detailed summary of my documents."],
 ];
 const followUps = [
+  ["Go deeper", "Go deeper and walk me through an example"],
   ["Explain simply", "Explain that more simply"],
   ["Shorten", "Make it shorter"],
   ["Quiz on this", "Quiz me on that"],
@@ -121,7 +122,7 @@ function Answer({ message, question, onFollowUp, goal, onSave }) {
   const cited =
     !missing &&
     finalStep?.source_count > 0 &&
-    ["summarize", "follow_up", "generate"].includes(finalStep.tool);
+    ["summarize", "follow_up", "generate", "explain"].includes(finalStep.tool);
   async function save() {
     try {
       await navigator.clipboard.writeText(message.content);
@@ -136,14 +137,27 @@ function Answer({ message, question, onFollowUp, goal, onSave }) {
         <Orbit size={20} /> AURA{" "}
         {general && <span className="answerOrigin">General knowledge</span>}
         {cited && <span className="answerOrigin">From your files</span>}
-        {message.ms != null && (
-          <small>{(message.ms / 1000).toFixed(2)} s</small>
+        {message.processing_ms != null && (
+          <small title="Original server processing time, before saving the reply">
+            {(message.processing_ms / 1000).toFixed(2)} s
+          </small>
         )}
         <button onClick={save}>
           <Copy size={13} />
           {copy}
         </button>
       </div>
+      {cited && ["outline", "extractive"].includes(finalStep.method) && (
+        <small className="matchNotice">
+          Built from your file text without calling Ollama.
+        </small>
+      )}
+      {cited && finalStep?.method === "lesson" && (
+        <small className="matchNotice">
+          Ollama explained the selected passages. Open a citation to check the
+          original.
+        </small>
+      )}
       {finalStep?.method === "general_after_search" && (
         <small className="matchNotice">
           I found no matching passage. This answer uses general knowledge.
@@ -221,10 +235,15 @@ function Answer({ message, question, onFollowUp, goal, onSave }) {
       {onFollowUp &&
         !missing &&
         !!message.sources?.length &&
-        ["generate", "summarize", "follow_up"].includes(
+        ["generate", "summarize", "follow_up", "explain"].includes(
           message.steps?.at(-1)?.tool,
         ) && (
           <div className="followUps">
+            {followUps.map(([label, question]) => (
+              <button key={label} onClick={() => onFollowUp(question, true)}>
+                {label}
+              </button>
+            ))}
             {message.starter_topic && (
               <button
                 onClick={() =>
@@ -238,11 +257,6 @@ function Answer({ message, question, onFollowUp, goal, onSave }) {
                 General chat · Learn about {message.starter_topic}
               </button>
             )}
-            {followUps.map(([label, question]) => (
-              <button key={label} onClick={() => onFollowUp(question, true)}>
-                {label}
-              </button>
-            ))}
           </div>
         )}
       {onFollowUp && general && (
@@ -300,6 +314,12 @@ function Answer({ message, question, onFollowUp, goal, onSave }) {
       {!!message.steps?.length && (
         <details>
           <summary>Timing breakdown</summary>
+          {message.processing_ms != null && (
+            <p>Original server processing · {message.processing_ms} ms</p>
+          )}
+          {message.ms != null && (
+            <p>Browser wait for this request · {Math.round(message.ms)} ms</p>
+          )}
           {message.steps.map((step, i) => (
             <p key={i}>
               {step.tool.replaceAll("_", " ")} · {step.duration_ms} ms
@@ -307,6 +327,9 @@ function Answer({ message, question, onFollowUp, goal, onSave }) {
                 <small className="block">
                   {{
                     local: "Answered locally",
+                    lesson: "Ollama · explanation from cited passages",
+                    lesson_fallback:
+                      "Showing source material after a failed explanation",
                     no_files: "No files available",
                     no_match: "No matching passage",
                     ambiguous_term: "Short term missing from this file",

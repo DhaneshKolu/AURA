@@ -151,6 +151,57 @@ def document_intent(query):
     return None
 
 
+# Resolve a request by what remains after removing the teaching instructions.
+# A named topic (including a number, technical symbol or acronym) must still
+# go through topical retrieval. Never turn "deep learning" into a follow-up.
+_TEACH = set(
+    "explain explanation expand unpack elaborate teach describe clarify "
+    "walk break dive dig go help tell show discuss understand cover explore "
+    "give want need".split()
+)
+_DEPTH = set(
+    "deeper deeply depth detail detailed details further elaborate expand unpack "
+    "thoroughly step steps examples example breakdown more "
+    "deep dive clarification properly".split()
+)
+_REFERENTS = set(
+    "this these it its that those them everything things stuff concepts concept ideas "
+    "points parts topics sections subject material content contents what above previous "
+    "last answer explanation response overview summary information formulas examples "
+    "here there mentioned covered discussed".split()
+)
+_FILLER = set(
+    "a an the i me my we our us you u can could would will please pls plz kindly "
+    "hey again just now still also really little bit some somewhat slightly much even "
+    "lot more few all each by one for about on of with through into in to from and "
+    "down how why is are do does work works like simple terms words real life practical "
+    "using out take make your as well way slowly".split()
+)
+
+
+def lesson_request(text):
+    """Detect a request for depth without guessing its subject."""
+    if len(text) > 320:
+        return False
+    words = set(
+        re.findall(
+            r"[\w+#/-]+", FILE_NOUN.sub("material", text.casefold()).replace("-", " ")
+        )
+    )
+    if not words or words - _TEACH - _DEPTH - _REFERENTS - _FILLER:
+        return False
+    depth = words & _DEPTH
+    if not depth:
+        return not FILE_NOUN.search(text) and bool(
+            words
+            & {"explain", "teach", "clarify", "describe", "understand", "walk", "break"}
+            and words & _REFERENTS
+        )
+    return bool(
+        words & _TEACH or words & _REFERENTS or depth - {"more", "step", "steps"}
+    )
+
+
 TOPIC = re.compile(
     rf"(?:(?:can|could) you )?(?:please )?(?:what (?:does|do) {FILE} (?:say|explain|mention) about|"
     rf"what (?:is|are)|what's|explain|define|tell me about) "
@@ -161,7 +212,21 @@ TOPIC = re.compile(
 
 def literal_topic(query):
     """Only short, explicitly named subjects are useful on an empty vector hit."""
-    match = TOPIC.fullmatch(" ".join(query.split()))
+    question = " ".join(query.split())
+    question = re.sub(
+        r"^(?:(?:can|could|would) (?:you|u) )?(?:please )?"
+        r"(?:(?:go|dig|dive) (?:a little )?deeper (?:into|on)|elaborate on|expand on|explain) ",
+        "Explain ",
+        question,
+        flags=re.I,
+    )
+    question = re.sub(
+        r" (?:in (?:more )?(?:depth|detail)|(?:more |somewhat )?(?:deeply|deeper)|step by step)[.?!]*$",
+        "",
+        question,
+        flags=re.I,
+    )
+    match = TOPIC.fullmatch(question)
     if match:
         topic = match[1].rstrip(".")
         if 2 <= len(topic) <= 70 and topic.casefold() not in {

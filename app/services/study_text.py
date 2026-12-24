@@ -153,6 +153,16 @@ def sections(chunks):
         last = pos
         headings = []
         for match in HEADING.finditer(text):
+            # Overlapping PDF chunks can end halfway through a heading.
+            # Use its longer, complete occurrence as the citation if present.
+            if match.end() == len(text.rstrip()) and idx + 1 < len(chunks):
+                following = chunks[idx + 1]
+                if following.get("chunk_index") == pos + 1 and any(
+                    next_match[0].startswith(match[0])
+                    and len(next_match[0]) > len(match[0])
+                    for next_match in HEADING.finditer(following["content"])
+                ):
+                    continue
             number = int(match[1])
             if (
                 number <= last_number

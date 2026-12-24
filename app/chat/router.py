@@ -1,3 +1,4 @@
+import re
 import time
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
@@ -28,7 +29,7 @@ from app.models.conversation import Conversation
 from app.models.document import Document, DocumentStatus
 from app.models.message import Message
 from app.models.user import User
-from app.services.conversation_intents import FILE_NOUN, literal_topic
+from app.services.conversation_intents import FILE_NOUN, lesson_request, literal_topic
 from app.services.memory_eligibility import MemoryEligibilityService
 from app.services.personalization import opt_out
 from app.workers.tasks import process_memory
@@ -90,6 +91,7 @@ async def route_chat(db, user_id, conversation, document, request):
     ordinary = [s.tool_name for s in plan.steps] == ["document_search", "generate"]
     intent = plan.steps[-1].metadata.get("intent")
     beginner = intent == "beginner"
+    lesson = (ordinary or intent == "overview") and lesson_request(question)
     # "Summarize it" after a general answer belongs to that discussion.
     implicit = intent and not FILE_NOUN.search(question)
     related = ordinary and (
@@ -98,12 +100,14 @@ async def route_chat(db, user_id, conversation, document, request):
         or RELATED.match(question)
     )
     history = None
-    if auto and not needs_source and conversation and (implicit or related):
+    if auto and not needs_source and conversation and (implicit or related or lesson):
         history = recent_dialogue(db, conversation, document_id)
         if history:
             return await general_turn(request.question, history)
 
-    local = await local_turn(db, conversation, document_id, request, user_id)
+    local = await local_turn(
+        db, conversation, document_id, request, user_id, lesson=lesson
+    )
     if local is not None:
         return local
 
@@ -173,6 +177,21 @@ async def route_chat(db, user_id, conversation, document, request):
         topic = literal_topic(question)
         if document and topic and len(topic) <= 3:
             final.metadata["method"] = "ambiguous_term"
+            return response
+        # A miss on a fragment or unresolved reference does not supply a
+        # subject for the general model. Keep the selected file in scope.
+        if document and (
+            not re.match(
+                r"^(?:who|where|what|when|which|why|how|explain|define|is|are|do|does|can|could|tell)\b",
+                question,
+                re.I,
+            )
+            or re.search(
+                r"\b(?:this|that|these|those|it|them|above|earlier|further|deeper|things|stuff|previous|mentioned)\b",
+                question,
+                re.I,
+            )
+        ):
             return response
         answer = await general(after_search=True)
         answer["results"] = response["results"][:-1] + answer["results"]
@@ -305,6 +324,7 @@ async def chat(
         with profile("chat.response_construction"):
             response = ChatResponse(
                 mode=request.mode,
+                processing_ms=round((time.perf_counter() - request_start) * 1000, 2),
                 starter_topic=final.data.get("starter_topic")
                 if final.success
                 else None,
@@ -381,6 +401,7 @@ async def chat(
                 "name_recall",
                 "review",
                 "follow_up",
+                "explain",
                 "summarize",
                 "quiz",
                 "flashcards",

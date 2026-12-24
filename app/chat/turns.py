@@ -46,6 +46,7 @@ def history(db, user_id, messages):
             "id": m.id,
             "message_id": m.id,
             "mode": data.get("mode", "auto"),
+            "processing_ms": data.get("processing_ms"),
             "starter_topic": data.get("starter_topic"),
             "goal_id": data.get("goal_id"),
             "attempt": data.get("attempt"),

@@ -55,6 +55,7 @@ class ExecutionStep(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    processing_ms: float | None = None
     mode: ChatMode = "auto"
     starter_topic: str | None = None
     message_id: int | None = None

@@ -156,6 +156,30 @@ def walk(browser, width):
         expect(page.locator(".reply").last).to_contain_text("From your files")
         expect(page.get_by_label("Document scope")).to_have_value(str(doc))
         assert case.generate.call_count == 2
+        expect(page.locator(".reply").last).to_contain_text("without calling Ollama")
+        case.generate.return_value = "TCP delivers data in order. UDP sends datagrams without that guarantee. [1]"
+        ask.fill("can you explain the things somewhat deeper")
+        ask.press("Enter")
+        last = page.locator(".reply").last
+        expect(last).to_contain_text("Ollama explained the selected passages")
+        expect(last).to_contain_text("From your files")
+        assert "TCP delivers ordered data" in case.generate.call_args.args[0]
+        assert "numbered envelopes" not in case.generate.call_args.args[0]
+        last.locator(".sourceLink").first.click()
+        expect(last.locator(".inlinePassage")).to_contain_text("UDP sends datagrams")
+        page.reload()
+        expect(last).to_contain_text("Ollama explained the selected passages")
+        button("Go deeper").click()
+        expect(page.locator(".reply")).to_contain_text(["From your files"])
+        expect(button("Go deeper")).to_be_visible()
+        assert case.generate.call_count == 4
+        expect(last).to_contain_text("Ollama explained the selected passages")
+        last.get_by_text("Timing breakdown", exact=True).click()
+        expect(last).to_contain_text("Original server processing")
+        expect(last).to_contain_text("Browser wait for this request")
+        last.get_by_text("Timing breakdown", exact=True).click()
+        check_width()
+        print(width, "file-grounded tutoring and timing after reload OK", flush=True)
         if os.getenv("AURA_SCREENSHOTS"):
             page.screenshot(path=Path(os.environ["AURA_SCREENSHOTS"]) / f"chat-{width}.png")
         mode.select_option("study")

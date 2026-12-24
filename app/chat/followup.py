@@ -7,14 +7,18 @@ from time import perf_counter
 from sqlalchemy import select
 
 from app.agent.schemas import ToolResult
+from app.chat.lessons import teach
 from app.chat.turns import history, review
 from app.models.memory import Memory
 from app.models.message import Message
-from app.services.conversation_intents import introduction, small_talk
+from app.services.conversation_intents import FILE_NOUN, introduction, small_talk
 from app.services.llm_service import LLMService
 from app.services.quiz_practice import practice, practice_request
+from app.services.retrieval_service import RetrievalService
 from app.services.rule_based_memory_extractor import RuleBasedMemoryExtractor
 from app.services.study_text import facts, outline, usable_rewrite
+
+DOCUMENT_TOOLS = {"generate", "summarize", "follow_up", "explain"}
 
 CONTINUATION = re.compile(
     r"(?:(?:can|could|would) you )?(?:please )?"
@@ -56,7 +60,7 @@ def document_turns(db, conversation_id, document_id, compare):
             or question.role != "user"
             or data.get("scope") != document_id
             or not data.get("refs")
-            or tool not in {"generate", "summarize", "follow_up"}
+            or tool not in DOCUMENT_TOOLS
         ):
             break
         turns.append((question.content[:220], reply))
@@ -101,7 +105,7 @@ def practice_sources(db, conversation, document_id):
     if (
         data.get("scope") != document_id
         or not steps
-        or steps[-1]["tool"] not in {"generate", "summarize", "follow_up"}
+        or steps[-1]["tool"] not in DOCUMENT_TOOLS
         or not data.get("refs")
     ):
         return []
@@ -111,7 +115,7 @@ def practice_sources(db, conversation, document_id):
     return sources
 
 
-async def local_turn(db, conversation, document_id, request, user_id):
+async def local_turn(db, conversation, document_id, request, user_id, *, lesson=False):
     """Return None for new topics so the full planner still handles them."""
     start = perf_counter()
     question = request.question
@@ -201,18 +205,26 @@ async def local_turn(db, conversation, document_id, request, user_id):
                 "These passages don’t have enough material for that exercise. Try a longer section or use Quiz me to practice across the selected files.",
             )
         return answer(activity.tool, {activity.tool: items}, evidence, "practice")
-    if personal_statement(question):
+    if not lesson and personal_statement(question):
         return answer("acknowledge", "Thanks for letting me know.")
     normalized = " ".join(question.split())
     compare = bool(COMPARE.fullmatch(normalized))
-    if not compare and not CONTINUATION.fullmatch(normalized):
+    if not lesson and not compare and not CONTINUATION.fullmatch(normalized):
         return None
 
+    whole_file = lesson and FILE_NOUN.search(normalized)
     turns = (
         document_turns(db, conversation.id, document_id, compare)
-        if conversation
+        if conversation and not whole_file
         else []
     )
+    if not turns and lesson and (document_id or whole_file):
+        # A direction like "go deeper" is a bad search vector. With no current
+        # citations, sample the owned file directly, including during indexing.
+        chunks = await asyncio.to_thread(
+            RetrievalService().get_all_user_chunks, db, user_id, document_id
+        )
+        return answer("explain", *(await teach(chunks, normalized)))
     if not turns:
         clarification = (
             "Ask about two topics in the same file selection first, then ask me to compare them."
@@ -245,6 +257,14 @@ async def local_turn(db, conversation, document_id, request, user_id):
                 if source["chunk_id"] not in seen:
                     seen.add(source["chunk_id"])
                     sources.append(source)
+    if lesson:
+        focus = " / ".join(
+            q
+            for q, reply in reversed(turns)
+            if reply.study_data["steps"][-1]["tool"] == "generate"
+        )
+        return answer("explain", *(await teach(sources, normalized, focus)))
+
     # A short/introductory rewrite of a section outline needs its full
     # topical coverage. All cited passages have just been re-authorized.
     simple = bool(

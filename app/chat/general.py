@@ -14,6 +14,7 @@ from app.services.conversation_intents import (
     FILE_NOUN,
     document_intent,
     introduction,
+    lesson_request,
     small_talk,
 )
 from app.services.llm_service import LLMService
@@ -90,6 +91,12 @@ def recent_dialogue(db, conversation, document_id):
             or steps[-1].get("tool") != "general_chat"
         ):
             break
+        # Older clients sent topic-free requests to general chat after an
+        # empty search. Never revive the resulting guesses as context.
+        if steps[-1].get("method") == "general_after_search" and lesson_request(
+            question.content
+        ):
+            break
         pairs.append(f"User: {question.content[:240]}\nAURA: {reply.content[:480]}")
     return list(reversed(pairs))
 
@@ -118,13 +125,18 @@ async def general_turn(question, history, *, after_search=False):
             "mode_hint",
             "General chat skips files and saved memories. Switch to Auto to use them.",
         )
+    if not history and lesson_request(normalized):
+        return result(
+            "orientation",
+            "Which topic would you like me to explain? You can also choose Auto and select a file.",
+        )
     if len(question) > 8000:
         raise HTTPException(
             422, "Please split this message into parts under 8,000 characters."
         )
     prompt = (
         "You are AURA. Have a natural conversation. Answer the latest question directly. "
-        "For a new learner, start with the intuition and one concrete example. "
+        "Explain the requested subject simply and give a relevant example when useful. "
         "Ask one short clarifying question if the topic is unclear. "
         "Use general knowledge and this conversation only. You cannot access files, "
         "saved memories or live data. Never invent citations or claim to have taken actions. "
