@@ -7,7 +7,6 @@ from app.auth.router import router as auth_router
 
 from app.users.router import router as users_router
 
-from app.workers.router import router as workers_router
 
 from app.documents.router import router as documents_router
 
@@ -42,10 +41,8 @@ router.include_router(
 )
 
 
-# Workers
-router.include_router(
-    workers_router
-)
+# The Celery demo routes accept arbitrary task IDs and have no ownership
+# data. Keep them out of the application API.
 
 
 # Documents

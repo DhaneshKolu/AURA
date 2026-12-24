@@ -17,3 +17,6 @@ storage/documents/*
 *.zip
 *results*.txt
 evaluation/results/
+.aura-workspace
+*.dump
+AURA-backups/

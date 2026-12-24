@@ -2,6 +2,8 @@
 
 ## Update a Windows checkout
 
+**Account continuity update** — For a checkout already tracking the branch, use the [account check and backup instructions](ACCOUNTS.md) first. The following older sequence is for initial migration from the patched bundle.
+
 Use the root of the existing checkout with the project virtual environment active. Stop any old copies of the API, frontend and worker first. Back up your PostgreSQL database. The following PowerShell sequence works for a checkout that already tracks the GitHub branch and for the original patched bundle.
 
 ```powershell
@@ -84,4 +86,4 @@ The paired comparison uses [15 synthetic questions](../evaluation/evaluate_adapt
 
 ### Release boundary
 
-The supported target here is local development. The Vite development server and solo worker are for a laptop. No public deployment is configured. Before opening the system to external users, review task endpoint access, run the frontend behind a production server with HTTPS, configure origin and secret management, validate backup restoration, test the complete model stack on representative documents and measure queue backlog and resource use under simultaneous uploads. See [remaining release checks](STUDY_DESK.md#release-checks-still-open).
+The supported target here is local development. The Vite development server and solo worker are for a laptop. No public deployment is configured. The public task demo routes have been removed. Before opening the system to external users, run the frontend behind a production server with HTTPS, configure origin and secret management, validate backup restoration, test the complete model stack on representative documents and measure queue backlog and resource use under simultaneous uploads. See [remaining release checks](STUDY_DESK.md#release-checks-still-open).

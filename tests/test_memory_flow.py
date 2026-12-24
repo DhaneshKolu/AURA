@@ -101,7 +101,8 @@ class StudyCase(unittest.TestCase):
         self.login(1)
 
     def login(self, user_id):
-        self.client.headers["Authorization"] = "Bearer " + create_access_token(user_id)
+        with self.sessions.begin() as db:
+            self.client.headers["Authorization"] = "Bearer " + create_access_token(db,user_id)
 
     def store(self, content, kind="SKILL"):
         response = self.client.post(

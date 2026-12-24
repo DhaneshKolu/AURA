@@ -60,3 +60,6 @@ Thumbs.db
 .coverage
 htmlcov/
 coverage/
+.aura-workspace
+*.dump
+AURA-backups/

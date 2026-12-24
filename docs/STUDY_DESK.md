@@ -6,12 +6,7 @@ Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and
 
 ## Conversation and PDF update
 
-If the stages 17–24 launcher is already installed, stop it with Ctrl+C, then run the following in the existing virtual environment on the study branch. This update adds no migration or dependency. Existing indexed files remain usable.
-
-```powershell
-git pull --ff-only
-if ($LASTEXITCODE -eq 0) { python -m scripts.study_desk --start }
-```
+For an existing installation, follow the [account check, backup and upgrade](ACCOUNTS.md). The account changes require a migration. Previously indexed files remain usable.
 
 Start a fresh conversation and try these checks.
 
@@ -37,7 +32,7 @@ if ($LASTEXITCODE -eq 0) {
 }
 ```
 
-The helper checks for the exact patched files using a temporary Git index. When they match, it retains the original local branch as `phase2/study-desk-before-sync` and connects `phase2/study-desk-quality` to GitHub. It stops for staged changes, conflicting edits or incomplete snapshots. Unrelated local edits, including benchmark results such as `evaluation/results/allocation.json`, stay unstaged. Untracked files stay local. It leaves local environment files and uploaded documents alone. An already synced checkout needs only `git pull --ff-only` for subsequent updates.
+The helper checks for the exact patched files using a temporary Git index. When they match, it retains the original local branch as `phase2/study-desk-before-sync` and connects `phase2/study-desk-quality` to GitHub. It stops for staged changes, conflicting edits or incomplete snapshots. Unrelated local edits, including benchmark results such as `evaluation/results/allocation.json`, stay unstaged. Untracked files stay local. It leaves local environment files and uploaded documents alone. After syncing, check the migration instructions before launching the updated services.
 
 ## Optional background encoder loading
 

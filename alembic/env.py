@@ -7,13 +7,13 @@ from alembic import context
 
 from app.core.config import settings
 from app.database.base import Base
-import app.models
+import app.models  # noqa: F401 - register all tables in Base.metadata
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 config.set_main_option(
     "sqlalchemy.url",
-    settings.DATABASE_URL,  
+    settings.DATABASE_URL.replace("%", "%%"),
 )
 
 # Interpret the config file for Python logging.

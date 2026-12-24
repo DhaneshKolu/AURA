@@ -122,9 +122,11 @@ def workload(count):
                 patch.dict(app.dependency_overrides, {get_db: override})
             )
         client = case.client
-        headers = {
-            i: {"Authorization": "Bearer " + create_access_token(i)} for i in (1, 2)
-        }
+        with (case.sessions if postgres else sessions).begin() as db:
+            headers = {
+                i: {"Authorization": "Bearer " + create_access_token(db, i)}
+                for i in (1, 2)
+            }
         for owner in (1, 2):
             r = client.post(
                 "goals",

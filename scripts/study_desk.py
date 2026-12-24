@@ -263,6 +263,18 @@ def main():
         )
         return 1
     failed = list(checks(settings, args.running))
+    if not any(required for _, required in failed):
+        from scripts.account_check import verify_workspace
+
+        try:
+            matched = verify_workspace(settings.DATABASE_URL, initialize=args.start)
+        except Exception:
+            matched = False
+        if not matched:
+            print(
+                "[CHECK] Cannot verify the original database. Run python -m scripts.account_check and check DATABASE_URL before starting."
+            )
+            return 1
     if args.start and not any(required for _, required in failed):
         if failed:
             print(

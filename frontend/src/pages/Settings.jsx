@@ -19,6 +19,8 @@ import {
 import { useNavigate } from "react-router-dom";
 
 import api from "../api/client";
+import PasswordChange from "../components/ui/PasswordChange";
+import { useAuth } from "../context/AuthContext";
 import Sidebar from "../components/layout/Sidebar";
 import Topbar from "../components/layout/Topbar";
 import AuraBackground from "../components/ui/AuraBackground";
@@ -137,10 +139,7 @@ function Settings() {
     showSaved("Preferences reset");
   };
 
-  const logout = () => {
-    localStorage.removeItem("aura_access_token");
-    window.location.href = "/login";
-  };
+  const { logout } = useAuth();
 
   return (
     <div
@@ -326,7 +325,7 @@ function Settings() {
                               }
                             `}
                           >
-                            {user?.email || "Authenticated account"}
+                            {user?.email || "Authenticated account"}{user?.id && " · Account #" + user.id}
                           </p>
                         </>
                       )}
@@ -685,6 +684,7 @@ function Settings() {
               delay={0.3}
               dark={isDark}
             >
+              <PasswordChange />
               <button
                 type="button"
                 onClick={logout}

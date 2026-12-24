@@ -4,6 +4,10 @@ Adaptive Unified Reasoning Architecture for Personalized AI Agents
 
 AURA answers questions about uploaded documents and personal memories. It keeps original memories in PostgreSQL, uses Qdrant for semantic search, and runs extraction and consolidation through Celery. The React client includes chat, document management, history, and controls for reviewing and restoring memories.
 
+## Existing accounts
+
+If an account appears missing, [check the original workspace and upgrade safely](docs/ACCOUNTS.md). This update requires migration `b4e75db193a2`. It preserves separate older accounts and their data. Stop the stack and run `python -m scripts.account_check` in the updated checkout before migrating. Use `python -m scripts.upgrade_accounts` to save a PostgreSQL dump and local uploads before the upgrade.
+
 ## Study Desk update
 
 [Stages 17–24](docs/STUDY_STAGES.md) covers the Windows update, new database migration, saved goals, quiz progress, personalization and measured performance. For an existing installation, stop old app processes, sync the branch, back up PostgreSQL and run `python -m alembic upgrade head`. Start your local dependencies, then use `python -m scripts.study_desk --start` to launch the API, worker and frontend together. The manual commands below remain available.
@@ -61,7 +65,7 @@ npm ci
 npm run dev
 ```
 
-Open [AURA](http://localhost:5173) and [API docs](http://127.0.0.1:8000/docs). The frontend defaults to `http://localhost:8000/api/v1`. Include `/api/v1` when overriding `VITE_API_BASE_URL`. The readiness endpoint checks PostgreSQL only.
+Open [AURA](http://localhost:5173) and [API docs](http://127.0.0.1:8000/docs). Vite proxies the same-origin `/api/v1` path to the API on `127.0.0.1:8000`. Keep a consistent browser hostname for sign-in. The readiness endpoint checks PostgreSQL only.
 
 ## Try it
 

@@ -64,7 +64,7 @@ def walk(browser, width):
             return r.fulfill(path=ROOT / "frontend" / "dist" / file)
 
         page.route("**/*", route)
-        page.add_init_script("localStorage.setItem('aura_access_token','test')")
+
 
         def button(name):
             return page.get_by_role("button", name=name, exact=True)
