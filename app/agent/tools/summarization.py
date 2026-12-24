@@ -7,7 +7,14 @@ from collections import Counter
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.llm_service import LLMService
-from app.services.study_text import INSTRUCTION, facts, outline, usable_rewrite
+from app.services.study_text import (
+    INSTRUCTION,
+    facts,
+    first_topic,
+    outline,
+    sections,
+    usable_rewrite,
+)
 
 
 def highlights(chunks, query, count=6):
@@ -129,17 +136,19 @@ class SummarizationTool(AgentTool):
                 re.I,
             )
         )
-        overview = context.metadata.get("intent") == "overview"
+        beginner = context.metadata.get("intent") == "beginner"
+        overview = beginner or context.metadata.get("intent") == "overview"
         mode = "overview" if overview else "summary"
         if detailed:
             mode = "detailed"
         elif re.search(r"\bsimple (?:terms|words|summary)\b", context.query, re.I):
             mode = "simple"
-        structured = (
-            outline(chunks, mode)
+        groups = (
+            sections(chunks)
             if context.metadata.get("retrieval_mode") == "general"
-            else None
+            else []
         )
+        structured = outline(chunks, mode, groups=groups)
         if structured:
             summary, sources = structured
             method = "outline"
@@ -157,6 +166,22 @@ class SummarizationTool(AgentTool):
             )
             summary = label + "\n\n" + text
             method = "extractive"
+        topic = (
+            first_topic(groups, sources)
+            if overview or context.metadata.get("intent") == "summary"
+            else None
+        )
+        if beginner:
+            if topic:
+                summary += (
+                    f"\n\nStart with {topic} [1]. Read that passage once, then try to describe "
+                    "the idea in one sentence. Ask me for an example if you get stuck."
+                )
+            else:
+                summary += (
+                    "\n\nStart with the first point [1]. Try explaining it in your own words, "
+                    "then ask me to simplify it."
+                )
         context.metadata["chunks"] = sources
         model = None
         if detailed:
@@ -189,7 +214,7 @@ class SummarizationTool(AgentTool):
         return ToolResult(
             self.name,
             True,
-            data={"summary": summary},
+            data={"summary": summary, "starter_topic": topic},
             metadata={
                 "method": method,
                 "source_chunk_count": len(sources),

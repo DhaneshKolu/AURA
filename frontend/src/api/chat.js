@@ -7,6 +7,7 @@ export function retrievalDepth() {
 
 export async function sendChatMessage({
   question,
+  mode = "auto",
   signal,
   requestId,
   conversationId = null,
@@ -17,6 +18,7 @@ export async function sendChatMessage({
     "/chat",
     {
       question,
+      mode,
       request_id: requestId,
       conversation_id: conversationId,
       document_id: documentId,

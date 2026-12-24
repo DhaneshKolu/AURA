@@ -208,8 +208,39 @@ def plain(line):
     return line.rstrip(" .") + "."
 
 
-def outline(chunks, mode="summary"):
-    groups = sections(chunks)
+def first_topic(groups, sources):
+    """Offer a short, visible subject for a separate, optional general lesson."""
+    if groups:
+        first = groups[0]
+        candidates = [label for i, label in first.labels if i == first.index] + [
+            first.title
+        ]
+    else:
+        candidates = []
+        for line in facts(
+            sources[0]["content"], clipped=bool(sources[0].get("chunk_index"))
+        ):
+            if match := re.match(
+                r"^([A-Z][\w-]*(?: [\w-]+){0,3}?) (?:is|are|maps|uses|stores|delivers|provides|prevents|requires|supports)\b",
+                line,
+            ):
+                candidates.append(match[1])
+                break
+    for topic in candidates:
+        if (
+            2 <= len(topic) <= 52
+            and re.fullmatch(r"[\w &+/-]+", topic)
+            and topic.casefold()
+            not in {"this", "that", "it", "they", "introduction", "overview"}
+            and topic in sources[0]["content"]
+        ):
+            return topic
+    return None
+
+
+def outline(chunks, mode="summary", *, groups=None):
+    if groups is None:
+        groups = sections(chunks)
     if not groups:
         return None
     # Reserve a source for every heading before adding examples from adjacent chunks.

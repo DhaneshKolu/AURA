@@ -45,6 +45,8 @@ def history(db, user_id, messages):
         yield {
             "id": m.id,
             "message_id": m.id,
+            "mode": data.get("mode", "auto"),
+            "starter_topic": data.get("starter_topic"),
             "goal_id": data.get("goal_id"),
             "attempt": data.get("attempt"),
             "conversation_id": m.conversation_id,

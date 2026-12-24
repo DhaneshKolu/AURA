@@ -4,6 +4,29 @@ Start with [Stages 17–24](STUDY_STAGES.md) for the current update, launcher, w
 
 Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and run `python -m alembic upgrade head` before starting the updated API. Restart FastAPI and the Celery worker at the same revision and rebuild or refresh the frontend. Migration `f04c70be8012` adds two nullable message columns and a unique request index. Downgrading removes saved practice data and retry identifiers but keeps message text.
 
+## Ask about anything or start with a file
+
+This chat update follows the [account upgrade](ACCOUNTS.md) and adds no database migration. With the account upgrade complete, stop the running AURA processes, pull the branch with `git pull --ff-only`, and restart with `python -m scripts.study_desk --start`. Refresh the browser.
+
+| Chat mode | When to use it |
+|---|---|
+| **Auto** | Start here. Common requests like writing a draft can go straight to Ollama. Ordinary questions skip retrieval when the account has no files. With files, AURA can search first. An empty search can lead to an answer marked **General knowledge** with a notice that no passage matched. |
+| **General chat** | Talk, brainstorm, code or learn from examples. The selection stays available when you return to Auto. This mode skips file search, saved memories, memory extraction and study actions. The conversation still appears in History. For an explicit file request use **Ask in Auto**. |
+| **Study only** | Keep questions in the study workflow. Use this when a missing passage should end the search. Plans, quizzes, summaries and personal recall remain available. |
+
+Try a file you have never read.
+
+1. Select it, then ask “say about the document” or choose **Start here**. Both use sampled text directly. The beginner view suggests a starting point when a topic can be identified. Open a citation to check the passage.
+2. Choose **Explain simply** for a source-based explanation. To explore beyond the text, choose **General chat · Learn about …** when available. This sends the named topic in a new question. The source passages stay out of that prompt.
+3. Ask “Give me an example” or “Make it shorter”. AURA can use up to three consecutive general turns in the current conversation and file selection. It limits each earlier question to 240 characters and each earlier reply to 480. A study turn or change of file breaks that context.
+4. Switch back to **Auto** and ask “According to this PDF, what does it say about TCP?” Explicit file references keep the search grounded. Unmatched short terms such as an unfamiliar abbreviation in a selected file can be sent to General chat with a separate click.
+
+Routing uses English phrasing and the current conversation. It can miss an intent or retrieve an unrelated passage. Choose a mode explicitly when the distinction matters. General answers use the configured Ollama model and can be wrong or out of date. The **From your files** label means the answer has supporting passages available to inspect. It does not independently verify each claim.
+
+The chat API accepts `mode` values `auto` (default), `general` and `study` per request. The browser restores the last submitted mode on reload. New conversations start in Auto. The reply's final step identifies the actual tool, including `general_chat` and the `general_after_search` method. Keep the same mode, scope and question when retrying a request ID. A model failure returns a retryable error and leaves no partial turn.
+
+Run `python -m unittest discover -s tests` for the API regressions. The offline `python -m evaluation.stress_study` run checks the overview and beginner paths across 1 KiB, 1 MiB and 10 MiB synthetic files, including zero encoder and model calls at answer time. The [browser walkthrough](../evaluation/browser_walkthrough.py) exercises the mode switch, history, source links and guided lesson with a stubbed model.
+
 ## Conversation and PDF update
 
 For an existing installation, follow the [account check, backup and upgrade](ACCOUNTS.md). The account changes require a migration. Previously indexed files remain usable.
@@ -19,7 +42,7 @@ Start a fresh conversation and try these checks.
 | Quiz me on that | Questions come from the cited passages. AURA asks for a short typed answer when the passage lacks plausible alternatives. |
 | Write a detailed summary of my documents | Ollama gets one bounded request. Common refusals, missing or out-of-range citations, an unrelated response with no term overlap, or a timeout leave the source summary available. Check Timing breakdown to see which path ran. |
 
-The overview and quick summary sample up to 32 positions and return up to six source passages. Long documents can have additional sections. English headings, flattened tables and common mathematical expressions are recognized heuristically. A failed rewrite check protects against some common generation failures and does not verify each factual claim. If a selected document has no semantic match for a short named topic, AURA checks that file for the literal phrase. If neither lookup finds evidence, it suggests a more specific search without calling Ollama.
+The overview and quick summary sample up to 32 positions and return up to six source passages. Long documents can have additional sections. English headings, flattened tables and common mathematical expressions are recognized heuristically. A failed rewrite check protects against some common generation failures and does not verify each factual claim. If a selected document has no semantic match for a short named topic, AURA checks that file for the literal phrase. If neither lookup finds evidence, Study only reports the missing match. Auto can answer ordinary questions using general knowledge as described above.
 
 ## One-time Windows sync
 

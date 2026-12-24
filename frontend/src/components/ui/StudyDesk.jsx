@@ -31,6 +31,11 @@ import Practice from "./Practice";
 import OrbitArt from "./OrbitArt";
 import "./desk.css";
 
+const startHere = [
+  Sparkles,
+  "Start here",
+  "Where should I start with this document?",
+];
 const actions = [
   [BookOpen, "Summarize", "Summarize my documents."],
   [ListChecks, "Quiz me", "Quiz me"],
@@ -104,11 +109,12 @@ function CitedAnswer({ text, sources }) {
   );
 }
 
-function Answer({ message, onFollowUp, goal, onSave }) {
+function Answer({ message, question, onFollowUp, goal, onSave }) {
   const [copy, setCopy] = useState("Copy");
   const [done, setDone] = useState([]);
   const plan = message.content.includes("day study plan · ");
   const finalStep = message.steps?.at(-1);
+  const general = finalStep?.tool === "general_chat";
   const missing =
     finalStep?.source_count > 0 &&
     finalStep.source_count !== message.sources?.length;
@@ -128,6 +134,8 @@ function Answer({ message, onFollowUp, goal, onSave }) {
     <article className="reply">
       <div className="byline">
         <Orbit size={20} /> AURA{" "}
+        {general && <span className="answerOrigin">General knowledge</span>}
+        {cited && <span className="answerOrigin">From your files</span>}
         {message.ms != null && (
           <small>{(message.ms / 1000).toFixed(2)} s</small>
         )}
@@ -136,6 +144,11 @@ function Answer({ message, onFollowUp, goal, onSave }) {
           {copy}
         </button>
       </div>
+      {finalStep?.method === "general_after_search" && (
+        <small className="matchNotice">
+          I found no matching passage. This answer uses general knowledge.
+        </small>
+      )}
       {message.quiz?.length ? (
         <>
           <Practice
@@ -212,6 +225,19 @@ function Answer({ message, onFollowUp, goal, onSave }) {
           message.steps?.at(-1)?.tool,
         ) && (
           <div className="followUps">
+            {message.starter_topic && (
+              <button
+                onClick={() =>
+                  onFollowUp(
+                    `Explain ${message.starter_topic} from scratch with one simple example.`,
+                    true,
+                    "general",
+                  )
+                }
+              >
+                General chat · Learn about {message.starter_topic}
+              </button>
+            )}
             {followUps.map(([label, question]) => (
               <button key={label} onClick={() => onFollowUp(question, true)}>
                 {label}
@@ -219,6 +245,36 @@ function Answer({ message, onFollowUp, goal, onSave }) {
             ))}
           </div>
         )}
+      {onFollowUp && general && (
+        <div className="followUps">
+          <button onClick={() => onFollowUp("Explain that more simply", true)}>
+            Explain simply
+          </button>
+          <button onClick={() => onFollowUp("Give me an example", true)}>
+            Give an example
+          </button>
+        </div>
+      )}
+      {onFollowUp &&
+        ["no_match", "ambiguous_term"].includes(finalStep?.method) && (
+          <div className="followUps">
+            {question && finalStep?.method === "ambiguous_term" && (
+              <button onClick={() => onFollowUp(question, true, "general")}>
+                Ask in General chat
+              </button>
+            )}
+            <button onClick={() => onFollowUp(startHere[2], true)}>
+              Start with an overview
+            </button>
+          </div>
+        )}
+      {onFollowUp && question && finalStep?.tool === "mode_hint" && (
+        <div className="followUps">
+          <button onClick={() => onFollowUp(question, true, "auto")}>
+            Ask in Auto
+          </button>
+        </div>
+      )}
       {missing && (
         <small>
           Some passages are no longer available. Ask again to refresh the
@@ -251,6 +307,11 @@ function Answer({ message, onFollowUp, goal, onSave }) {
                 <small className="block">
                   {{
                     local: "Answered locally",
+                    no_files: "No files available",
+                    no_match: "No matching passage",
+                    ambiguous_term: "Short term missing from this file",
+                    general: "Ollama · general knowledge",
+                    general_after_search: "Ollama · no matching passage",
                     literal: "Exact wording in the selected file",
                     outline: "From section headings and cited passages",
                     extractive: "Selected source passages",
@@ -314,6 +375,7 @@ export default function StudyDesk({ first, onChange, children }) {
     inflight = useRef();
   const [messages, setMessages] = useState([]),
     [text, setText] = useState(""),
+    [mode, setMode] = useState("auto"),
     [pendingRetry, setPendingRetry] = useState(null),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
@@ -330,6 +392,7 @@ export default function StudyDesk({ first, onChange, children }) {
     setBusy("");
     setPendingRetry(null);
     setMessages([]);
+    setMode("auto");
     setText("");
     let live = true;
     if (!cid) {
@@ -348,6 +411,7 @@ export default function StudyDesk({ first, onChange, children }) {
           setFailed(false);
           setError("");
           setMessages(c.messages);
+          setMode(c.messages.at(-1)?.mode ?? "auto");
           choose(c.document_id);
           current.current = c.id;
         }
@@ -409,6 +473,12 @@ export default function StudyDesk({ first, onChange, children }) {
   const indexing = selected?.status === "processing" && selected.text_ready;
   const ready = !chosen || selected?.status === "completed" || indexing;
   const disabled = !!busy || loading || failed;
+  const canAsk = ready || mode === "general";
+  function changeMode(next) {
+    setMode(next);
+    setPendingRetry(null);
+    setError("");
+  }
   function select(id) {
     setError("");
     setPendingRetry(null);
@@ -428,6 +498,7 @@ export default function StudyDesk({ first, onChange, children }) {
       const record = await uploadDocument(file);
       setFiles((prev) => [record, ...prev.filter((f) => f.id !== record.id)]);
       select(record.id);
+      if (mode === "general") changeMode("auto");
       onChange?.();
     } catch (e) {
       setError(
@@ -437,14 +508,22 @@ export default function StudyDesk({ first, onChange, children }) {
       setBusy("");
     }
   }
-  async function send(question, shortcut = false) {
+  async function send(question, shortcut = false, nextMode = mode) {
     const q = question.trim();
-    if (disabled || inflight.current || !q || !ready) return;
+    if (
+      disabled ||
+      inflight.current ||
+      !q ||
+      (!ready && nextMode !== "general")
+    )
+      return;
+    if (mode !== nextMode) changeMode(nextMode);
     const attempt =
-      pendingRetry?.question === q
+      pendingRetry?.question === q && pendingRetry.mode === nextMode
         ? pendingRetry
         : {
             question: q,
+            mode: nextMode,
             requestId:
               crypto.randomUUID?.() ??
               Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
@@ -471,7 +550,11 @@ export default function StudyDesk({ first, onChange, children }) {
     if (!shortcut) setText("");
     setMessages((prev) => [
       ...prev,
-      { role: "user", content: q, file: selected?.filename },
+      {
+        role: "user",
+        content: q,
+        file: nextMode === "general" ? null : selected?.filename,
+      },
     ]);
     const start = performance.now();
     try {
@@ -581,10 +664,15 @@ export default function StudyDesk({ first, onChange, children }) {
                     )
                   }
                   message={m}
+                  question={messages[i - 1]?.content}
                   onFollowUp={
                     i === messages.length - 1 &&
                     !disabled &&
-                    ready &&
+                    canAsk &&
+                    (mode === m.mode ||
+                      (m.mode === "auto" &&
+                        mode !== "general" &&
+                        m.steps?.at(-1)?.tool !== "general_chat")) &&
                     m.scope === chosen
                       ? send
                       : null
@@ -613,7 +701,7 @@ export default function StudyDesk({ first, onChange, children }) {
               </>
             )}
           </h1>
-          <p>Drop a file here or pick one from your library.</p>
+          <p>Ask anything, or choose a file and try Start here.</p>
         </>
       )}
       <div className="deskStatus" role="status">
@@ -627,45 +715,52 @@ export default function StudyDesk({ first, onChange, children }) {
             }
           />
         )}
-        {chosen && (
-          <div className="attachment">
-            <Files size={15} />
-            <b>
-              {selected?.filename ||
-                files.find((f) => f.id === chosen)?.filename ||
-                "Document"}
-            </b>
-            {selected?.status === "failed" ? (
-              "Processing failed. Check the file and worker."
-            ) : selected?.status === "unavailable" ? (
-              <button onClick={() => select(chosen)}>Retry file</button>
-            ) : indexing ? (
-              "Text ready · indexing"
-            ) : ready ? (
-              <>
-                <Check size={14} />
-                Ready
-              </>
-            ) : selected?.status === "pending" ? (
-              "Queued"
-            ) : (
-              "Reading…"
-            )}
-            <button
-              disabled={disabled}
-              aria-label="Detach file"
-              onClick={() => select(null)}
-            >
-              <X size={15} />
-            </button>
-          </div>
+        {mode === "general" ? (
+          <p className="modeHint">
+            General chat skips files and saved memories. Switch to Auto to use
+            them.
+          </p>
+        ) : (
+          chosen && (
+            <div className="attachment">
+              <Files size={15} />
+              <b>
+                {selected?.filename ||
+                  files.find((f) => f.id === chosen)?.filename ||
+                  "Document"}
+              </b>
+              {selected?.status === "failed" ? (
+                "Processing failed. Check the file and worker."
+              ) : selected?.status === "unavailable" ? (
+                <button onClick={() => select(chosen)}>Retry file</button>
+              ) : indexing ? (
+                "Text ready · indexing"
+              ) : ready ? (
+                <>
+                  <Check size={14} />
+                  Ready
+                </>
+              ) : selected?.status === "pending" ? (
+                "Queued"
+              ) : (
+                "Reading…"
+              )}
+              <button
+                disabled={disabled}
+                aria-label="Detach file"
+                onClick={() => select(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+          )
         )}
         {error && (
           <p role="alert">
             {error}{" "}
             {pendingRetry && (
               <button
-                disabled={disabled || !ready}
+                disabled={disabled || !canAsk}
                 onClick={() =>
                   send(
                     pendingRetry.question,
@@ -684,9 +779,13 @@ export default function StudyDesk({ first, onChange, children }) {
         <textarea
           aria-label="Ask AURA"
           placeholder={
-            chosen
-              ? "Ask about this file…"
-              : "Ask about your files, memories or goals…"
+            mode === "general"
+              ? "Ask anything or continue the conversation…"
+              : mode === "study"
+                ? "Ask using your files, memories or goals…"
+                : chosen
+                  ? "Ask about this file or a new topic…"
+                  : "Ask anything, with or without a file…"
           }
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -716,40 +815,57 @@ export default function StudyDesk({ first, onChange, children }) {
             <Paperclip size={16} /> Upload
           </button>
           <select
+            className="chatMode"
+            aria-label="Chat mode"
+            value={mode}
             disabled={disabled}
-            aria-label="Document scope"
-            value={chosen || ""}
-            onChange={(e) => select(Number(e.target.value) || null)}
+            onChange={(e) => changeMode(e.target.value)}
           >
-            <option value="">All files</option>
-            {files.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.filename}
-              </option>
-            ))}
+            <option value="auto">Auto</option>
+            <option value="general">General chat</option>
+            <option value="study">Study only</option>
           </select>
+          {mode !== "general" && (
+            <select
+              disabled={disabled}
+              aria-label="Document scope"
+              value={chosen || ""}
+              onChange={(e) => select(Number(e.target.value) || null)}
+            >
+              <option value="">All files</option>
+              {files.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.filename}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             className="send"
             aria-label="Send question"
-            disabled={disabled || !text.trim() || !ready}
+            disabled={disabled || !text.trim() || !canAsk}
             onClick={() => send(text)}
           >
             <ArrowUp size={18} />
           </button>
         </div>
       </div>
-      <div className="suggest">
-        {actions.map(([Icon, label, q]) => (
-          <button
-            disabled={disabled || !ready}
-            key={label}
-            onClick={() => send(q, true)}
-          >
-            <Icon size={15} />
-            {label}
-          </button>
-        ))}
-      </div>
+      {mode !== "general" && (
+        <div className="suggest">
+          {(chosen ? [startHere, ...actions] : actions).map(
+            ([Icon, label, q]) => (
+              <button
+                disabled={disabled || !ready}
+                key={label}
+                onClick={() => send(q, true)}
+              >
+                <Icon size={15} />
+                {label}
+              </button>
+            ),
+          )}
+        </div>
+      )}
     </section>
   );
 }

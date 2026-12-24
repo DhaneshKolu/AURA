@@ -37,6 +37,17 @@ def small_talk(text):
         "thank you aura",
     }:
         return "You're welcome!"
+    if query in {
+        "help",
+        "what can you do",
+        "how can you help me",
+        "what can i ask you",
+    }:
+        return (
+            "Ask me about any topic, even without a file. Try “Explain gravity with an example.” "
+            "With a file, choose Start here for the main topics, then ask for a simpler explanation "
+            "or a quiz. General chat skips files and saved memories."
+        )
     if query in {"bye", "goodbye", "see you", "good night"}:
         return "See you next time!"
     if re.fullmatch(rf"(?:{HELLO}[, ]+)?how are you", query):
@@ -64,17 +75,75 @@ SUMMARY = re.compile(
 )
 
 
+# Treat a file as the object of an overview request only when no subject
+# remains. "Say about the document" and "say about TCP in the document"
+# need different tools. The same check works for polite or informal phrasing.
+FILE_NOUN = re.compile(
+    r"\b(?:pdfs?|docs?|documents?|files?|notes?|slides?|papers?)\b", re.I
+)
+OVERVIEW_WORDS = set(
+    "a an about all and are attached basic brief briefly can content contents contains "
+    "could cover covers describe discuss discusses do does explain few file for from give "
+    "hello help here hey hi i idea ideas in info information inside is it its just key learn learning "
+    "know like main mainly me my of on our overview please points read selected short details regarding "
+    "say says saying show some something subject talk talks tell tells that the theme "
+    "these this through to topic topics u understand uploaded us walk want what what's "
+    "words would written you".split()
+)
+OVERVIEW_ACTIONS = set(
+    "say says saying tell tells talk talks what what's explain overview describe discuss "
+    "brief contents topics understand know learn information info details".split()
+)
+BEGINNER = re.compile(
+    rf"(?:(?:can|could|would) (?:you|u) )?(?:please )?"
+    rf"(?P<disclosure>(?:i (?:know nothing|don'?t know anything|have no idea)(?: about (?:this|it|{FILE}))?"
+    rf"|i(?:'m| am) (?:a (?:complete )?beginner|new to (?:this|{FILE})))[,. ]*)?"
+    rf"(?P<request>where (?:do|should|can) i (?:start|begin)(?: (?:with|in) (?:this|{FILE}))?"
+    rf"|(?:help me |let'?s )?(?:get started|start (?:here|from (?:scratch|zero|the basics)))"
+    rf"|(?:walk me through|explain|teach me) (?:this|it|{FILE}) (?:from (?:scratch|zero|the basics)|like i'?m (?:five|5|a beginner))"
+    rf"|what should i (?:study|read|learn) first(?: in {FILE})?)?[.!?]*",
+    re.I,
+)
+
+
+def broad_overview(question):
+    if (
+        len(question) > 180
+        or not FILE_NOUN.search(question)
+        or re.search(
+            r"\b(?:a|an) (?:pdf|doc|document|file|note|paper|slide)\b", question, re.I
+        )
+    ):
+        return False
+    words = set(
+        FILE_NOUN.sub("file", question.casefold())
+        .strip("?.!")
+        .replace(",", " ")
+        .split()
+    )
+    return bool(words & OVERVIEW_ACTIONS) and words <= OVERVIEW_WORDS
+
+
 def document_intent(query):
     question = " ".join(query.replace("’", "'").split())
+    question = re.sub(r"\bdocumnet\b", "document", question, flags=re.I)
+    question = re.sub(r"\b(?:pls|plz)\b", "please", question, flags=re.I)
     if re.fullmatch(
         r"what (?:is|are) (?:pdfs?|files?|documents?|papers?)[.!?]*", question, re.I
     ):
         return None
-    if OVERVIEW.fullmatch(question) or re.fullmatch(
-        r"(?:what(?:'s| is) (?:this|it) (?:all )?about|what does (?:this|it) cover|"
-        r"what(?:'s| is) in (?:this|the) (?:pdf|file|document))[.!?]*",
-        question,
-        re.I,
+    start = BEGINNER.fullmatch(question)
+    if start and (start["disclosure"] or start["request"]):
+        return "beginner"
+    if (
+        broad_overview(question)
+        or OVERVIEW.fullmatch(question)
+        or re.fullmatch(
+            r"(?:what(?:'s| is) (?:this|it) (?:all )?about|what does (?:this|it) cover|"
+            r"what(?:'s| is) in (?:this|the) (?:pdf|file|document))[.!?]*",
+            question,
+            re.I,
+        )
     ):
         return "overview"
     if SUMMARY.fullmatch(question):

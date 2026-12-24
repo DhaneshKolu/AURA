@@ -6,9 +6,18 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.agent.schemas import ToolResult
 from app.agent.service import AgentService
 from app.auth.dependencies import get_current_user
-from app.chat.followup import local_turn
+from app.chat.followup import COMPARE, CONTINUATION, local_turn
+from app.chat.general import (
+    EVERYDAY,
+    RELATED,
+    SOURCE_REQUEST,
+    general_turn,
+    recent_dialogue,
+    result,
+)
 from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
 from app.chat.turns import replay, request_key, study_data
 from app.core.profiler import logger, profile
@@ -19,6 +28,7 @@ from app.models.conversation import Conversation
 from app.models.document import Document, DocumentStatus
 from app.models.message import Message
 from app.models.user import User
+from app.services.conversation_intents import FILE_NOUN, literal_topic
 from app.services.memory_eligibility import MemoryEligibilityService
 from app.services.personalization import opt_out
 from app.workers.tasks import process_memory
@@ -57,6 +67,117 @@ def format_answer(data: dict) -> str:
             for index, card in enumerate(data["flashcards"], 1)
         )
     return data.get("answer") or data.get("summary", "")
+
+
+async def route_chat(db, user_id, conversation, document, request):
+    """Resolve explicit scope first. Only ordinary questions can cross to general chat."""
+    document_id = document.id if document is not None else None
+    question = " ".join(request.question.split())
+    if not question:
+        raise HTTPException(422, "Enter a question first.")
+    if request.mode == "general":
+        return await general_turn(
+            request.question, recent_dialogue(db, conversation, document_id)
+        )
+
+    goal = goal_turn(db, user_id, conversation, document_id, request.question)
+    if goal is not None:
+        return goal
+
+    auto = request.mode == "auto"
+    needs_source = bool(SOURCE_REQUEST.search(question)) or opt_out(question)
+    plan = agent_service.planner.plan(request.question)
+    ordinary = [s.tool_name for s in plan.steps] == ["document_search", "generate"]
+    intent = plan.steps[-1].metadata.get("intent")
+    beginner = intent == "beginner"
+    # "Summarize it" after a general answer belongs to that discussion.
+    implicit = intent and not FILE_NOUN.search(question)
+    related = ordinary and (
+        CONTINUATION.fullmatch(question)
+        or COMPARE.fullmatch(question)
+        or RELATED.match(question)
+    )
+    history = None
+    if auto and not needs_source and conversation and (implicit or related):
+        history = recent_dialogue(db, conversation, document_id)
+        if history:
+            return await general_turn(request.question, history)
+
+    local = await local_turn(db, conversation, document_id, request, user_id)
+    if local is not None:
+        return local
+
+    async def general(*, after_search=False):
+        turns = (
+            history
+            if history is not None
+            else recent_dialogue(db, conversation, document_id)
+        )
+        return await general_turn(request.question, turns, after_search=after_search)
+
+    first = plan.steps[0]
+    allow_general = auto and ordinary and not needs_source
+    if allow_general and EVERYDAY.match(question):
+        return await general()
+    if not document and (ordinary or beginner):
+        start = time.perf_counter()
+        has_files = db.scalar(
+            select(Document.id).where(Document.user_id == user_id).limit(1)
+        )
+        if has_files is None:
+            if allow_general:
+                return await general()
+            if auto and not needs_source:
+                return result(
+                    "orientation",
+                    "What would you like to learn? Tell me a topic, or attach a file and I’ll suggest where to start.",
+                )
+            empty = result(
+                "generate",
+                "Attach a readable file first so I can check it for you.",
+                "local",
+            )
+            empty["results"].insert(
+                0,
+                ToolResult(
+                    "document_search",
+                    True,
+                    data=[],
+                    metadata={"method": "no_files"},
+                    execution_time_ms=(time.perf_counter() - start) * 1000,
+                ),
+            )
+            return empty
+
+    if (
+        document
+        and document.status == DocumentStatus.PROCESSING
+        and first.tool_name == "document_search"
+        and first.metadata.get("retrieval_mode") != "general"
+    ):
+        raise HTTPException(
+            409,
+            "This file is still indexing. Try a summary, quiz or flashcards now, or retry your question when the file is ready.",
+        )
+    response = await agent_service.run(
+        db=db,
+        user_id=user_id,
+        query=request.question,
+        document_id=document_id,
+        top_k=request.top_k,
+        plan=plan,
+    )
+    final = response["results"][-1]
+    if allow_general and final.success and final.metadata.get("method") == "no_match":
+        # Very short terms in a selected file are often ambiguous acronyms.
+        topic = literal_topic(question)
+        if document and topic and len(topic) <= 3:
+            final.metadata["method"] = "ambiguous_term"
+            return response
+        answer = await general(after_search=True)
+        answer["results"] = response["results"][:-1] + answer["results"]
+        return answer
+    return response
 
 
 @router.post(
@@ -127,32 +248,7 @@ async def chat(
             )
 
     with profile("chat.agent_execution"):
-        agent_result = goal_turn(
-            db, user_id, conversation, document_id, request.question
-        )
-        if agent_result is None:
-            agent_result = await local_turn(
-                db, conversation, document_id, request, user_id
-            )
-        if agent_result is None:
-            if document and document.status == DocumentStatus.PROCESSING:
-                # Let the same planner decide which free-text requests need vectors.
-                first = agent_service.planner.plan(request.question).steps[0]
-                if (
-                    first.tool_name == "document_search"
-                    and first.metadata.get("retrieval_mode") != "general"
-                ):
-                    raise HTTPException(
-                        409,
-                        "This file is still indexing. Try a summary, quiz or flashcards now, or retry your question when the file is ready.",
-                    )
-            agent_result = await agent_service.run(
-                db=db,
-                user_id=user_id,
-                query=request.question,
-                document_id=document_id,
-                top_k=request.top_k,
-            )
+        agent_result = await route_chat(db, user_id, conversation, document, request)
 
     final = agent_result["results"][-1]
     if not final.success:
@@ -208,6 +304,10 @@ async def chat(
 
         with profile("chat.response_construction"):
             response = ChatResponse(
+                mode=request.mode,
+                starter_topic=final.data.get("starter_topic")
+                if final.success
+                else None,
                 goal_id=goal_id,
                 flashcards=final.data.get("flashcards") if final.success else None,
                 quiz=final.data.get("quiz") if final.success else None,
@@ -217,7 +317,9 @@ async def chat(
                     {
                         "tool": r.tool_name,
                         "method": r.metadata.get("method"),
-                        "source_count": len(sources) if r is final and sources else None,
+                        "source_count": len(sources)
+                        if r is final and sources
+                        else None,
                         "duration_ms": round(r.execution_time_ms, 2),
                         "load_ms": r.metadata.get("load_ms"),
                         "prompt_ms": r.metadata.get("prompt_ms"),
@@ -267,8 +369,12 @@ async def chat(
 
     with profile("chat.memory_eligibility"):
         should_process_memory = (
-            final.tool_name
+            request.mode != "general"
+            and final.tool_name
             not in {
+                "general_chat",
+                "mode_hint",
+                "orientation",
                 "study_plan",
                 "goal_progress",
                 "greeting",

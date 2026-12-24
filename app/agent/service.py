@@ -1,17 +1,16 @@
-from app.agent.tools.study_plan import StudyPlanTool
 from sqlalchemy.orm import Session
 
 from app.agent.executor import AgentExecutor
 from app.agent.planner import AgentPlanner
 from app.agent.registry import ToolRegistry
-from app.agent.schemas import ToolContext
-
+from app.agent.schemas import AgentPlan, ToolContext
 from app.agent.tools.document_search import DocumentSearchTool
-from app.agent.tools.memory_search import MemorySearchTool
-from app.agent.tools.generation import GenerationTool
-from app.agent.tools.summarization import SummarizationTool
 from app.agent.tools.flashcard import FlashcardTool
+from app.agent.tools.generation import GenerationTool
+from app.agent.tools.memory_search import MemorySearchTool
 from app.agent.tools.quiz import QuizTool
+from app.agent.tools.study_plan import StudyPlanTool
+from app.agent.tools.summarization import SummarizationTool
 
 
 class AgentService:
@@ -59,6 +58,7 @@ class AgentService:
         query: str,
         document_id: int | None = None,
         top_k: int = 5,
+        plan: AgentPlan | None = None,
     ):
         """
         Plan and execute an agent request.
@@ -68,7 +68,7 @@ class AgentService:
         # 1. CREATE PLAN
         # =========================================================
 
-        plan = self.planner.plan(query)
+        plan = plan or self.planner.plan(query)
 
         # =========================================================
         # 2. CREATE TOOL CONTEXT

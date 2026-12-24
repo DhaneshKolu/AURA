@@ -1,13 +1,17 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
+ChatMode = Literal["auto", "general", "study"]
+
 
 class ChatRequest(BaseModel):
+    mode: ChatMode = "auto"
     request_id: UUID | None = None
     question: str = Field(
         min_length=1,
-        description="Ask about personal memories or uploaded documents.",
+        description="Ask a general question or use the study tools, files and memories.",
     )
 
     conversation_id: int | None = Field(
@@ -51,6 +55,8 @@ class ExecutionStep(BaseModel):
 
 
 class ChatResponse(BaseModel):
+    mode: ChatMode = "auto"
+    starter_topic: str | None = None
     message_id: int | None = None
     goal_id: int | None = None
     attempt: dict | None = None

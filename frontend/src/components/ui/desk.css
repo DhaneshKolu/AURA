@@ -324,3 +324,39 @@
 .desk .followUps button:hover {
   text-decoration: underline;
 }
+
+.desk .byline {
+  flex-wrap: wrap;
+}
+.desk .answerOrigin {
+  background: var(--tint);
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.desk .matchNotice,
+.desk .modeHint {
+  display: block;
+  color: var(--soft);
+  font-size: 12px;
+  margin-top: 8px;
+}
+.desk .composer .chatMode {
+  color: var(--accent);
+  font-weight: 600;
+  flex-shrink: 0;
+  field-sizing: content;
+}
+@media (max-width: 480px) {
+  .desk .composer > div {
+    gap: 5px;
+  }
+  .desk .composer select {
+    margin-left: 0;
+    padding-inline: 4px;
+  }
+  .desk .composer .chatMode {
+    max-width: 40%;
+  }
+}

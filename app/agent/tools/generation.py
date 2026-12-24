@@ -82,9 +82,9 @@ class GenerationTool(AgentTool):
                     self.name,
                     True,
                     data={
-                        "answer": "I couldn’t find a matching passage. Try a term from your notes or ask for a file overview."
+                        "answer": "I couldn’t find a matching passage in these files. Try an overview to see the main topics, or ask in General chat."
                     },
-                    metadata={"method": "local"},
+                    metadata={"method": "no_match"},
                 )
 
             if context.metadata.get("fact_field"):

@@ -136,6 +136,8 @@ def main():
             assert client.get(f"documents/{doc}").json()["status"] == "completed"
             summaries = []
             for question in [
+                "say about the document",
+                "Where should I start?",
                 "Summarize my documents.",
                 "quiz me",
                 "Create flashcards from my documents.",
@@ -157,7 +159,17 @@ def main():
                     result = response.json()
                     assert not suite.generate.called
                     assert Encoder.calls == before
-                    if question.startswith("Summarize"):
+                    if question in {"say about the document", "Where should I start?"}:
+                        assert (
+                            result["sources"]
+                            and result["steps"][-1]["tool"] == "summarize"
+                        )
+                        assert {
+                            source["document_id"] for source in result["sources"]
+                        } == {doc}
+                        if question == "Where should I start?":
+                            assert "Start with" in result["answer"]
+                    elif question.startswith("Summarize"):
                         assert "packet switching" in result["answer"]
                         summaries.append(result)
                     elif question == "Quiz me on that":
