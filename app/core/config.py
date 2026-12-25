@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     OLLAMA_MODEL: str = "llama3.2:3b"
 
     EMBEDDING_WARMUP: bool = False
+    SEMANTIC_ROUTING: bool = True
     STUDY_TIMEZONE: str = "Asia/Kolkata"
 
     @property

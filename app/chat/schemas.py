@@ -54,7 +54,17 @@ class ExecutionStep(BaseModel):
     budget: int | None = None
 
 
+class RoutingTrace(BaseModel):
+    intent: str
+    via: Literal["encoder", "ollama", "retrieval", "fallback"]
+    candidate: str
+    similarity: float
+    margin: float
+    duration_ms: float
+
+
 class ChatResponse(BaseModel):
+    routing: RoutingTrace | None = None
     processing_ms: float | None = None
     mode: ChatMode = "auto"
     starter_topic: str | None = None

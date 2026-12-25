@@ -9,8 +9,8 @@ from app.services.quiz_practice import practice_request
 
 class AgentPlanner:
     """
-    Deterministic planner responsible for selecting
-    the tools required to handle a user query.
+    Plan explicit commands and memory operations. The chat router refines
+    ordinary document questions using the selected file and recent turns.
     """
 
     def plan(self, query: str) -> AgentPlan:
@@ -76,102 +76,37 @@ class AgentPlanner:
             or "the file" in query_lower
         )
 
-        # --------------------------------
-        # Quiz generation
-        # --------------------------------
-
-        if any(
-            keyword in query_lower
-            for keyword in [
-                "quiz",
-                "mcq",
-                "multiple choice",
-                "test me",
+        # An explicit action may include a subject ("Make flashcards on TCP").
+        # Merely mentioning an exercise in a question must not start one.
+        action = re.match(
+            r"^(?:(?:can|could|would) you )?(?:please )?"
+            r"(?:(?:create|write|generate|make|give|prepare|build)(?: me)? )?"
+            r"(?:(?:a|an|some|\d+) )?(?:(?:quick|detailed|ai|short|practice) )?"
+            r"(?:(?P<quiz>quiz(?: me)?|mcqs?|multiple[- ]choice(?: questions?)?|test me)"
+            r"|(?P<cards>flash ?cards?)|(?P<summary>summari[sz]e|summary))\b",
+            query_lower,
+        )
+        if action:
+            tool = {"quiz": "quiz", "cards": "flashcards", "summary": "summarize"}[
+                action.lastgroup
             ]
-        ):
-            if general_document_request:
-                return AgentPlan(
-                    steps=[
-                        PlanStep(
-                            tool_name="document_search",
-                            metadata={
-                                "retrieval_mode": "general",
-                            },
-                        ),
-                        PlanStep(tool_name="quiz"),
-                    ]
-                )
-
+            suffix = query_lower[action.end() :].strip(" .!?")
+            broad = general_document_request or suffix in {
+                "",
+                "it",
+                "this",
+                "everything",
+                "my document",
+                "my file",
+                "my uploaded document",
+            }
             return AgentPlan(
                 steps=[
-                    PlanStep(tool_name="document_search"),
-                    PlanStep(tool_name="quiz"),
-                ]
-            )
-
-        # --------------------------------
-        # Flashcard generation
-        # --------------------------------
-
-        if any(
-            keyword in query_lower
-            for keyword in [
-                "flashcard",
-                "flash cards",
-            ]
-        ):
-            if general_document_request:
-                return AgentPlan(
-                    steps=[
-                        PlanStep(
-                            tool_name="document_search",
-                            metadata={
-                                "retrieval_mode": "general",
-                            },
-                        ),
-                        PlanStep(tool_name="flashcards"),
-                    ]
-                )
-
-            return AgentPlan(
-                steps=[
-                    PlanStep(tool_name="document_search"),
-                    PlanStep(tool_name="flashcards"),
-                ]
-            )
-
-        # --------------------------------
-        # Summarization
-        # --------------------------------
-
-        if any(
-            keyword in query_lower
-            for keyword in [
-                "summarize",
-                "summary",
-                "summarise",
-            ]
-        ):
-            if general_document_request or re.fullmatch(
-                r"(?:please )?(?:(?:give|write|make|create)(?: me)? (?:a )?)?(?:(?:ai|quick|detailed|short) )?(?:summary|summarize|summarise)(?: (?:it|this|everything|my document|my file|my uploaded document))?[.!?]*",
-                query_lower,
-            ):
-                return AgentPlan(
-                    steps=[
-                        PlanStep(
-                            tool_name="document_search",
-                            metadata={
-                                "retrieval_mode": "general",
-                            },
-                        ),
-                        PlanStep(tool_name="summarize"),
-                    ]
-                )
-
-            return AgentPlan(
-                steps=[
-                    PlanStep(tool_name="document_search"),
-                    PlanStep(tool_name="summarize"),
+                    PlanStep(
+                        "document_search",
+                        {"retrieval_mode": "general"} if broad else {},
+                    ),
+                    PlanStep(tool),
                 ]
             )
 

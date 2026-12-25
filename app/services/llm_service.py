@@ -38,7 +38,7 @@ class LLMService:
             payload["options"] = {"num_predict": max_tokens}
         if schema is not None:
             payload["format"] = schema
-            payload["options"] = {"temperature": 0, "num_predict": 768}
+            payload["options"] = {"temperature": 0, "num_predict": max_tokens or 768}
         elif json_mode:
             payload["format"] = "json"
             payload["options"] = {

@@ -95,6 +95,7 @@ class StudyCase(unittest.TestCase):
         self.delay = self.enterContext(patch.object(tasks.process_memory, "delay"))
         # Isolated tests and synthetic benchmarks never warm real model weights.
         self.enterContext(patch.object(settings, "EMBEDDING_WARMUP", False))
+        self.enterContext(patch.object(settings, "SEMANTIC_ROUTING", False))
         self.client = self.enterContext(
             TestClient(app, base_url="http://testserver/api/v1/")
         )
@@ -393,7 +394,13 @@ class MemoryFlow(StudyCase):
                 tasks.process_document, "delay", side_effect=tasks.process_document.run
             )
         )
+        from app.agent.semantic import semantic_planner
+
+        # Keep indexing and query vectors in the same synthetic space.
+        self.enterContext(patch.object(settings, "SEMANTIC_ROUTING", True))
+        self.enterContext(patch.object(semantic_planner, "_descriptions", None))
         for target in (
+            "app.agent.semantic.EmbeddingService",
             "app.workers.tasks.EmbeddingService",
             "app.services.retrieval_service.EmbeddingService",
         ):
@@ -411,10 +418,13 @@ class MemoryFlow(StudyCase):
         self.assertEqual(
             self.client.get(f"documents/{doc_id}").json()["status"], "completed"
         )
-        self.generate.return_value = "Opus"
+        # Every synthetic prototype has the same score, so the constrained
+        # decision must break the tie before normal answer generation.
+        self.generate.side_effect = ['{"intent":"question"}', "Opus"]
         query = {"question": "Which codec is used?", "document_id": doc_id}
         response = self.client.post("chat", json=query)
         self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["routing"]["via"], "ollama")
         self.assertEqual(response.json()["sources"][0]["document_id"], doc_id)
         self.assertIn("The codec is Opus.", self.generate.call_args.args[0])
         self.login(2)

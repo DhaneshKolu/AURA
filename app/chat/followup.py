@@ -40,7 +40,7 @@ COMPARE = re.compile(
 )
 
 
-def document_turns(db, conversation_id, document_id, compare):
+def document_turns(db, conversation_id, document_id, compare, *, allow_partial=False):
     """Read only consecutive complete document turns, newest first."""
     rows = db.scalars(
         select(Message)
@@ -64,15 +64,16 @@ def document_turns(db, conversation_id, document_id, compare):
         ):
             break
         turns.append((question.content[:220], reply))
-        if tool == "follow_up" and COMPARE.fullmatch(
-            " ".join(question.content.split())
+        if tool == "follow_up" and (
+            COMPARE.fullmatch(" ".join(question.content.split()))
+            or (data.get("routing") or {}).get("intent") == "compare"
         ):
             needed = 2
         if tool != "follow_up":
             anchors += 1
             if anchors == needed:
                 break
-    if anchors < needed:
+    if not anchors or (anchors < needed and not allow_partial):
         return []
     return turns
 

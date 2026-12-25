@@ -36,6 +36,8 @@ class RetrievalService:
         user_id: int,
         document_id: int | None = None,
         top_k: int = 5,
+        *,
+        query_vector: list[float] | None = None,
     ):
         """
         Retrieve semantically relevant document chunks
@@ -47,8 +49,9 @@ class RetrievalService:
             # 1. Convert query into embedding
             # ------------------------------------------
 
-            with profile("retrieval.query_embedding"):
-                query_vector = self.embedding_service.embed_text(query)
+            if query_vector is None:
+                with profile("retrieval.query_embedding"):
+                    query_vector = self.embedding_service.embed_text(query)
 
             # ------------------------------------------
             # 2. Search Qdrant

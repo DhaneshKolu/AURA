@@ -49,6 +49,7 @@ class DocumentSearchTool(AgentTool):
                     user_id=context.user_id,
                     document_id=context.document_id,
                     top_k=context.top_k,
+                    query_vector=context.metadata.get("query_vector"),
                 )
 
                 if (

@@ -19,8 +19,10 @@ from app.chat.general import (
     recent_dialogue,
     result,
 )
+from app.chat.reasoning import semantic_turn
 from app.chat.schemas import ChatRequest, ChatResponse, ChatSource
 from app.chat.turns import replay, request_key, study_data
+from app.core.config import settings
 from app.core.profiler import logger, profile
 from app.database.base import utc_now_naive
 from app.database.session import get_db
@@ -163,6 +165,16 @@ async def route_chat(db, user_id, conversation, document, request):
             409,
             "This file is still indexing. Try a summary, quiz or flashcards now, or retry your question when the file is ready.",
         )
+    routing = None
+    if ordinary and settings.SEMANTIC_ROUTING:
+        answer, routing = await semantic_turn(
+            db, user_id, conversation, document_id, request, plan
+        )
+        if answer is not None:
+            answer["routing"] = routing
+            return answer
+        if routing and routing.intent != "question":
+            allow_general = False
     response = await agent_service.run(
         db=db,
         user_id=user_id,
@@ -171,6 +183,7 @@ async def route_chat(db, user_id, conversation, document, request):
         top_k=request.top_k,
         plan=plan,
     )
+    response["routing"] = routing
     final = response["results"][-1]
     if allow_general and final.success and final.metadata.get("method") == "no_match":
         # Very short terms in a selected file are often ambiguous acronyms.
@@ -194,6 +207,7 @@ async def route_chat(db, user_id, conversation, document, request):
         ):
             return response
         answer = await general(after_search=True)
+        answer["routing"] = routing
         answer["results"] = response["results"][:-1] + answer["results"]
         return answer
     return response
@@ -324,6 +338,7 @@ async def chat(
         with profile("chat.response_construction"):
             response = ChatResponse(
                 mode=request.mode,
+                routing=agent_result.get("routing"),
                 processing_ms=round((time.perf_counter() - request_start) * 1000, 2),
                 starter_topic=final.data.get("starter_topic")
                 if final.success

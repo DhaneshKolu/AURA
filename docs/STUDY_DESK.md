@@ -4,6 +4,42 @@ Start with [Stages 17–24](STUDY_STAGES.md) for the current update, launcher, w
 
 Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and run `python -m alembic upgrade head` before starting the updated API. Restart FastAPI and the Celery worker at the same revision and rebuild or refresh the frontend. Migration `f04c70be8012` adds two nullable message columns and a unique request index. Downgrading removes saved practice data and retry identifiers but keeps message text.
 
+## Semantic routing and conversational evidence
+
+The chat API now uses the existing MiniLM encoder for free-form study requests. This update needs no new package, model, migration or reindex on top of `1722bdd`. Stop the API and worker, run `git pull --ff-only` on `phase2/study-desk-quality`, then run `python -m scripts.study_desk --start`. Keep the existing database and file storage.
+
+Try this with two topics that actually appear in your file.
+
+1. Ask about the first topic and then the second. Check the top passage for each.
+2. Ask “How do those two stack up against each other?” Open both citations and check the differences against the text.
+3. Ask a follow-up about a changed condition. Then switch files and repeat the follow-up. AURA should ask which subject you mean when it cannot resolve a reference in the new selection.
+4. Ask for a fresh topic by name. Check that its answer comes from the new search.
+
+### How the decision works
+
+- Explicit mode choices, greetings, memory operations, goal changes and direct study commands keep their existing paths. The semantic planner refines remaining document questions in Auto and Study only. General chat skips it.
+- MiniLM embeds brief descriptions of seven tasks once per API process. Each incoming question is compared with those vectors. Regular search reuses the question vector. The index stores no student text or answers.
+- A direct choice needs cosine similarity of at least 0.44 and a lead of at least 0.07 over the next intent. Whole-file overviews, quizzes and flashcards need 0.50. These thresholds are empirical and the scores are not probabilities.
+- A short named topic can go straight to search. For unclear requests with recent evidence or a moderate study signal, Ollama can choose a read-only intent or ask for clarification. The decision request is capped at 24 generated tokens and an 18-second timeout. It contains the current question and up to two recent subjects, with at most one intervening follow-up. It cannot set a user, file, search filter or memory operation. Other low-scoring questions use normal retrieval.
+- A contextual follow-up combines rechecked citations with a new search for the subject and the latest question. A comparison draws on the two recent subjects. Search and history use the authenticated account and file selection. The model sees numbered excerpts (up to five passages, 2,400 characters total) and student questions. Earlier generated prose is excluded. Citation and word-overlap checks can catch some unrelated answers. They cannot prove a claim or detect every contradiction.
+- The response and saved history include an optional `routing` object with the final intent, decision method, leading candidate, similarity, margin and elapsed milliseconds. A missing trace means this route was skipped or unavailable. `context_fallback` means AURA displayed excerpts after the model failed or the answer did not pass citation checks.
+
+The first semantic turn can pay encoder startup and intent indexing costs. Ambiguous turns can require a separate Ollama decision before answer generation. Set `SEMANTIC_ROUTING=false` in the API environment and restart to disable the semantic stage for comparison. This leaves the normal document search path available.
+
+### Reproduce the checks
+
+Run these in the activated environment from the repository root. The encoder must be available for all three checks. The live check also needs the configured Ollama model.
+
+```powershell
+python -m evaluation.evaluate_semantic
+python -m evaluation.check_semantic_chat
+python -m evaluation.check_semantic_chat --live
+```
+
+The first command reports wrong decisions and abstentions separately for two calibration groups and a held-out group. It also ranks six synthetic passages. Add `--ollama` to that command to test the resolver separately on **every** abstention with the same earlier TCP and UDP questions. This diagnostic makes more model calls than normal chat. It does not measure end-to-end answer accuracy.
+
+The second check uploads two synthetic files into isolated test stores, indexes them with the real encoder and runs the chat API with simulated generation. The third uses actual Ollama answers, prints timings and checks the selected tools and sources. Inspect the printed answers for relevance, factual accuracy and clarity. All three checks leave existing accounts, files and vector collections alone.
+
 ## Ask about anything or start with a file
 
 This chat update follows the [account upgrade](ACCOUNTS.md) and adds no database migration. With the account upgrade complete, stop the running AURA processes, pull the branch with `git pull --ff-only`, and restart with `python -m scripts.study_desk --start`. Refresh the browser.
@@ -21,7 +57,7 @@ Try a file you have never read.
 3. Ask “Give me an example” or “Make it shorter”. AURA can use up to three consecutive general turns in the current conversation and file selection. It limits each earlier question to 240 characters and each earlier reply to 480. A study turn or change of file breaks that context.
 4. Switch back to **Auto** and ask “According to this PDF, what does it say about TCP?” Explicit file references keep the search grounded. Unmatched short terms such as an unfamiliar abbreviation in a selected file can be sent to General chat with a separate click.
 
-Routing uses English phrasing and the current conversation. It can miss an intent or retrieve an unrelated passage. Choose a mode explicitly when the distinction matters. General answers use the configured Ollama model and can be wrong or out of date. The **From your files** label means the answer has supporting passages available to inspect. It does not independently verify each claim.
+Routing uses English commands, semantic similarity and the current conversation. It can miss an intent or retrieve an unrelated passage. Choose a mode explicitly when the distinction matters. General answers use the configured Ollama model and can be wrong or out of date. The **From your files** label means the answer has supporting passages available to inspect. It does not independently verify each claim.
 
 The chat API accepts `mode` values `auto` (default), `general` and `study` per request. The browser restores the last submitted mode on reload. New conversations start in Auto. The reply's final step identifies the actual tool, including `general_chat` and the `general_after_search` method. Keep the same mode, scope and question when retrying a request ID. A model failure returns a retryable error and leaves no partial turn.
 
