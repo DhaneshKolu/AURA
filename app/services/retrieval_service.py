@@ -9,6 +9,7 @@ from app.models.document import Document, DocumentStatus
 from app.models.document_chunk import DocumentChunk
 from app.services.embedding_service import EmbeddingService
 from app.services.qdrant_service import QdrantService
+from app.services.passage_ranking import candidate_limit, rerank
 
 
 class RetrievalService:
@@ -60,12 +61,13 @@ class RetrievalService:
             with profile("retrieval.qdrant_search"):
                 qdrant_results = self.qdrant_service.search(
                     query_vector=query_vector,
-                    limit=top_k,
+                    limit=candidate_limit(top_k),
+                    ids_only=True,
                     user_id=user_id,
                     document_id=document_id,
                 )
 
-            # Preserve vector ranking while rechecking ownership in a single query.
+            # Reject weak hits before a single, ownership-scoped SQL lookup.
             scores = {}
             for hit in qdrant_results:
                 chunk_id = (hit.payload or {}).get("chunk_id")
@@ -80,8 +82,9 @@ class RetrievalService:
                 if key in rows
             ]
 
+            results = rerank(query, results, top_k)
             logger.info(
-                "[RETRIEVAL] mode=semantic | top_k=%s | returned_chunks=%s",
+                "[RETRIEVAL] mode=hybrid | top_k=%s | returned_chunks=%s",
                 top_k,
                 len(results),
             )

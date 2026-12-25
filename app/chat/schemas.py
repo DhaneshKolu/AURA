@@ -58,7 +58,9 @@ class RoutingTrace(BaseModel):
     intent: str
     via: Literal["encoder", "ollama", "retrieval", "fallback"]
     candidate: str
-    similarity: float
+    # Older saved turns contain the former cosine score.
+    similarity: float | None = None
+    classifier_score: float | None = None
     margin: float
     duration_ms: float
 

@@ -4,6 +4,7 @@ from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.llm_service import LLMService
 from app.services.memory_intent import MemoryIntentService
+from app.services.passage_ranking import check_document_answer
 
 
 def learning_answer(query, memories):
@@ -106,13 +107,17 @@ class GenerationTool(AgentTool):
                 llm_service.generate, prompt, max_tokens=320, timeout=90
             )
 
+            metadata = dict(llm_service.last_usage)
+            if evidence := context.metadata.get("answer_evidence"):
+                answer, fallback = check_document_answer(context.query, answer, evidence)
+                metadata["context_chars"] = sum(len(p["content"]) for p in evidence)
+                if fallback:
+                    metadata["method"] = "context_fallback"
             return ToolResult(
                 tool_name=self.name,
                 success=True,
-                metadata=llm_service.last_usage,
-                data={
-                    "answer": answer,
-                },
+                metadata=metadata,
+                data={"answer": answer},
             )
 
         except Exception as e:

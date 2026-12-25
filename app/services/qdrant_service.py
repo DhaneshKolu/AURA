@@ -114,6 +114,8 @@ class QdrantService:
         limit: int = 5,
         user_id: int | None = None,
         document_id: int | None = None,
+        *,
+        ids_only: bool = False,
     ):
         """
         Search Qdrant for semantically similar
@@ -151,6 +153,7 @@ class QdrantService:
             collection_name=self.collection_name,
             query=query_vector,
             query_filter=query_filter,
+            with_payload=["chunk_id"] if ids_only else True,
             limit=limit,
         )
 

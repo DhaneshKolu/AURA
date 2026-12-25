@@ -143,7 +143,8 @@ def run(live):
                 suite.assertIn(term, deeper["answer"].lower())
         if live:
             # Inspect the model's choice in a close call, not just its formatted text.
-            ambiguous = ask("Give me a bird's eye view of the reading")
+            ambiguous = ask("Make a short outline of the important points in here.")
+            suite.assertEqual(ambiguous["routing"]["via"], "ollama")
             suite.assertEqual(ambiguous["steps"][-1]["tool"], "summarize")
         print(
             "Routing and source checks passed. Inspect live answers for accuracy and usefulness."

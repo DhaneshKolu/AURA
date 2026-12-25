@@ -6,7 +6,7 @@ Branch `phase2/study-desk-quality` builds on `a0f8619`. Back up the database and
 
 ## Semantic routing and conversational evidence
 
-The chat API now uses the existing MiniLM encoder for free-form study requests. This update needs no new package, model, migration or reindex on top of `1722bdd`. Stop the API and worker, run `git pull --ff-only` on `phase2/study-desk-quality`, then run `python -m scripts.study_desk --start`. Keep the existing database and file storage.
+AURA now classifies free-form study requests with a small trained model over the existing MiniLM vectors. The weights ship with the application. On top of `2fae4ec` this needs no additional install, migration, model download or reindex. Stop the API and worker, run `git pull --ff-only` on `phase2/study-desk-quality`, then run `python -m scripts.study_desk --start`. Keep the existing database and file storage.
 
 Try this with two topics that actually appear in your file.
 
@@ -18,13 +18,27 @@ Try this with two topics that actually appear in your file.
 ### How the decision works
 
 - Explicit mode choices, greetings, memory operations, goal changes and direct study commands keep their existing paths. The semantic planner refines remaining document questions in Auto and Study only. General chat skips it.
-- MiniLM embeds brief descriptions of seven tasks once per API process. Each incoming question is compared with those vectors. Regular search reuses the question vector. The index stores no student text or answers.
-- A direct choice needs cosine similarity of at least 0.44 and a lead of at least 0.07 over the next intent. Whole-file overviews, quizzes and flashcards need 0.50. These thresholds are empirical and the scores are not probabilities.
-- A short named topic can go straight to search. For unclear requests with recent evidence or a moderate study signal, Ollama can choose a read-only intent or ask for clarification. The decision request is capped at 24 generated tokens and an 18-second timeout. It contains the current question and up to two recent subjects, with at most one intervening follow-up. It cannot set a user, file, search filter or memory operation. Other low-scoring questions use normal retrieval.
-- A contextual follow-up combines rechecked citations with a new search for the subject and the latest question. A comparison draws on the two recent subjects. Search and history use the authenticated account and file selection. The model sees numbered excerpts (up to five passages, 2,400 characters total) and student questions. Earlier generated prose is excluded. Citation and word-overlap checks can catch some unrelated answers. They cannot prove a claim or detect every contradiction.
-- The response and saved history include an optional `routing` object with the final intent, decision method, leading candidate, similarity, margin and elapsed milliseconds. A missing trace means this route was skipped or unavailable. `context_fallback` means AURA displayed excerpts after the model failed or the answer did not pass citation checks.
+- A regular question needs a single MiniLM encoding. The classifier scores seven intents using that vector and a small set of learned word and word-pair features. The same vector goes to document retrieval. Only the classifier weights and vocabulary are cached by the router.
+- A direct choice needs a lead of at least 0.15 over the next score and a minimum classifier score of 0.40. Overviews need 0.52 and automatically starting a quiz or flashcards needs 0.65. These regression scores are not probabilities. The previous cosine thresholds do not apply.
+- Short named topics can go straight to search. A new chat cannot inherit an earlier subject. For uncertain requests with recent evidence or a moderate study signal, Ollama can choose a read-only intent or ask for clarification. The decision request is capped at 24 generated tokens and an 18-second timeout. It contains the current question and up to two recent subjects, with at most one intervening follow-up. It cannot set a user, file, search filter or memory operation.
+- Follow-ups combine rechecked citations with a fresh search for the subject and new constraint. Comparisons use two recent subjects. Inferred practice in an existing thread prefers the previous answer's citations. An explicit file request uses the selected files. Earlier assistant prose never serves as evidence.
+- Regular search requests a bounded pool of candidate IDs from Qdrant. SQL rechecks the account, file and readiness in one lookup. A second ranking pass rewards matching terms, identifiers and sentence-level negation. The API still reports the original cosine score, so final passage order can differ from raw score order. A document outside the candidate pool cannot be recovered by reranking.
+- Ordinary document answers use at most 3,200 characters of passage bodies. Follow-up reasoning uses at most five excerpts and 2,400 characters. Open the citations for the full original passages. Out-of-range citations, refusals and some unrelated answers trigger a quoted fallback. Word overlap cannot verify all claims, detect every contradiction or distinguish every paraphrase.
+- API responses and saved history have an optional `routing` object with the final intent, decision method, leading candidate, `classifier_score`, margin and elapsed milliseconds. Older turns can have `similarity` instead. A missing trace means this route was skipped or unavailable. `context_fallback` marks an answer that did not pass the evidence checks.
 
-The first semantic turn can pay encoder startup and intent indexing costs. Ambiguous turns can require a separate Ollama decision before answer generation. Set `SEMANTIC_ROUTING=false` in the API environment and restart to disable the semantic stage for comparison. This leaves the normal document search path available.
+The first request can still pay encoder startup costs. Ambiguous turns can require a separate Ollama decision before answer generation. Set `SEMANTIC_ROUTING=false` and restart the API to skip intent classification. Ranking and prompt limits remain in effect.
+
+### Model and evaluation boundaries
+
+The shipped `app/agent/intent_weights.json` contains a linear ridge classifier fitted to 156 synthetic requests in `evaluation/intent_examples.json`. It contains no account records, documents, chat history or answer bank. Maintainers can produce a candidate model with `python -m evaluation.train_intent --output candidate.json` using the installed MiniLM encoder. Training is offline and optional. Evaluate any change in an isolated checkout before replacing the packaged weights. The weights require the same normalized 384-dimensional MiniLM embedding space.
+
+| Synthetic check | Previous classifier | Trained classifier |
+|---|---:|---:|
+| Earlier 32 questions | 8 correct, 2 wrong, 22 deferred | 22 correct, 1 wrong, 9 deferred |
+| Separate 48 questions | 14 correct, 1 wrong, 33 deferred | 30 correct, 0 wrong, 18 deferred |
+| Top passage across 14 retrieval probes | 10 correct | 14 correct after reranking |
+
+These are small English test sets using the FP32 ONNX export of MiniLM on CPU. The classifier metrics count only direct decisions. The separate 48-question set was excluded from fitting. One known error on the earlier set was interpreting a brief overview as a lesson. Generation quality, live latency and success on deferred turns need separate measurements with the configured Ollama model.
 
 ### Reproduce the checks
 
@@ -36,7 +50,7 @@ python -m evaluation.check_semantic_chat
 python -m evaluation.check_semantic_chat --live
 ```
 
-The first command reports wrong decisions and abstentions separately for two calibration groups and a held-out group. It also ranks six synthetic passages. Add `--ollama` to that command to test the resolver separately on **every** abstention with the same earlier TCP and UDP questions. This diagnostic makes more model calls than normal chat. It does not measure end-to-end answer accuracy.
+The first command reports wrong decisions and abstentions separately for two calibration groups and two evaluation groups. It also compares dense and reranked search on the original six queries and eight additional contrast cases. Add `--ollama` to that command to test the resolver separately on **every** abstention with the same earlier TCP and UDP questions. This diagnostic makes more model calls than normal chat. It does not measure end-to-end answer accuracy.
 
 The second check uploads two synthetic files into isolated test stores, indexes them with the real encoder and runs the chat API with simulated generation. The third uses actual Ollama answers, prints timings and checks the selected tools and sources. Inspect the printed answers for relevance, factual accuracy and clarity. All three checks leave existing accounts, files and vector collections alone.
 

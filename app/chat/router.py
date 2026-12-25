@@ -173,7 +173,14 @@ async def route_chat(db, user_id, conversation, document, request):
         if answer is not None:
             answer["routing"] = routing
             return answer
-        if routing and routing.intent != "question":
+        if routing and (
+            routing.intent != "question"
+            or (
+                routing.candidate in {"follow", "compare"}
+                and routing.via == "retrieval"
+                and RELATED.match(question)
+            )
+        ):
             allow_general = False
     response = await agent_service.run(
         db=db,

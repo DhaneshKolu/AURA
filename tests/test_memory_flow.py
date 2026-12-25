@@ -394,17 +394,18 @@ class MemoryFlow(StudyCase):
                 tasks.process_document, "delay", side_effect=tasks.process_document.run
             )
         )
-        from app.agent.semantic import semantic_planner
-
         # Keep indexing and query vectors in the same synthetic space.
         self.enterContext(patch.object(settings, "SEMANTIC_ROUTING", True))
-        self.enterContext(patch.object(semantic_planner, "_descriptions", None))
+        self.enterContext(
+            patch("app.agent.semantic.scores", return_value={"overview": 0.5, "lesson": 0.5})
+        )
         for target in (
             "app.agent.semantic.EmbeddingService",
             "app.workers.tasks.EmbeddingService",
             "app.services.retrieval_service.EmbeddingService",
         ):
             encoder = self.enterContext(patch(target))
+            encoder.return_value.MODEL_NAME = "all-MiniLM-L6-v2"
             encoder.return_value.embed_texts.side_effect = lambda texts: [
                 [1.0] + [0.0] * 383 for _ in texts
             ]
@@ -418,8 +419,7 @@ class MemoryFlow(StudyCase):
         self.assertEqual(
             self.client.get(f"documents/{doc_id}").json()["status"], "completed"
         )
-        # Every synthetic prototype has the same score, so the constrained
-        # decision must break the tie before normal answer generation.
+        # Tied intent scores require a constrained decision before generation.
         self.generate.side_effect = ['{"intent":"question"}', "Opus"]
         query = {"question": "Which codec is used?", "document_id": doc_id}
         response = self.client.post("chat", json=query)

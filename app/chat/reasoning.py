@@ -8,13 +8,13 @@ from qdrant_client.http.exceptions import ApiException
 
 from app.agent.schemas import PlanStep
 from app.agent.semantic import semantic_planner
-from app.chat.followup import document_turns, local_turn
-from app.chat.general import result
+from app.chat.followup import document_turns, local_turn, practice_sources
+from app.chat.general import EVERYDAY, RELATED, SOURCE_REQUEST, result
 from app.chat.lessons import anchors, checked_explanation, excerpts
 from app.chat.schemas import RoutingTrace
 from app.chat.turns import history
 from app.core.profiler import logger
-from app.services.conversation_intents import literal_topic
+from app.services.conversation_intents import FILE_NOUN, literal_topic
 from app.services.llm_service import LLMService
 from app.services.quiz_practice import PracticeRequest
 from app.services.retrieval_service import RetrievalService
@@ -145,6 +145,41 @@ async def reason_over_topics(db, user_id, document_id, request, topics, compare)
     return response
 
 
+def should_search(question, mode, conversation, decision):
+    """Protect short named subjects and lookups that have no topic to inherit."""
+    scope = SOURCE_REQUEST.search(question)
+    # A scope qualifier isn't part of a named subject. For example,
+    # "Explain gravity from the document" still names just one concept.
+    subject = SOURCE_REQUEST.sub(" ", question) if scope else question
+    named = literal_topic(subject) or literal_topic(question)
+    if named and anchors(named) and len(named.split()) <= 2:
+        return True
+    if conversation:
+        return False
+    if decision.intent in {"follow", "compare"}:
+        return True
+    if mode == "study" and EVERYDAY.match(question):
+        return True
+    if not scope:
+        return not decision.confident and bool(RELATED.match(question))
+    # A file-specific fact request must not become a generic exercise. Keep
+    # confident whole-document overviews available for broad file questions.
+    first = question.split(maxsplit=1)[0].casefold()
+    factual = scope.start() == 0 or first in {
+        "what",
+        "what's",
+        "where",
+        "which",
+        "when",
+        "why",
+        "who",
+        "does",
+        "did",
+        "using",
+    }
+    return factual and (not decision.confident or decision.intent != "overview")
+
+
 async def semantic_turn(db, user_id, conversation, document_id, request, plan):
     """Refine a request-local search plan or return a grounded conversational turn."""
     start = perf_counter()
@@ -157,12 +192,7 @@ async def semantic_turn(db, user_id, conversation, document_id, request, plan):
 
     intent, via = "question", "retrieval"
     topics = []
-    named = literal_topic(question)
-    # Protect explicit changes of subject. A short named concept such as
-    # "What is TCP?" must not inherit a prior answer about UDP.
-    standalone = (
-        named and anchors(named) and (not decision.confident or len(named.split()) <= 2)
-    )
+    standalone = should_search(question, request.mode, conversation, decision)
     if not standalone:
         if conversation and (
             not decision.confident or decision.intent in {"follow", "compare"}
@@ -183,20 +213,35 @@ async def semantic_turn(db, user_id, conversation, document_id, request, plan):
         intent=intent,
         via=via,
         candidate=decision.intent,
-        similarity=round(decision.score, 4),
+        classifier_score=round(decision.score, 4),
         margin=round(decision.margin, 4),
         duration_ms=round((perf_counter() - start) * 1000, 2),
     )
     if intent == "question":
         plan.steps[0].metadata["query_vector"] = decision.vector
-    elif intent in {"overview", "quiz", "flashcards"}:
-        # Pass the original request through the regular, scoped study tools.
-        plan.steps[0].metadata["retrieval_mode"] = "general"
-        plan.steps[-1] = (
-            PlanStep("summarize", {"intent": "overview"})
-            if intent == "overview"
-            else PlanStep(intent, {"practice": PracticeRequest(intent, False, False)})
+    elif intent in {"quiz", "flashcards"}:
+        # Free-form practice in a thread uses the preceding answer. A named
+        # file request keeps the user's explicit selection instead.
+        use_previous = conversation and not FILE_NOUN.search(question)
+        sources = (
+            practice_sources(db, conversation, document_id) if use_previous else []
         )
+        if (
+            use_previous
+            and not sources
+            and (not document_id or RELATED.match(question))
+        ):
+            return clarify(), trace
+        metadata = {"practice": PracticeRequest(intent, bool(sources), False)}
+        if sources:
+            metadata["chunks"] = sources[:6]
+            plan.steps[:] = [PlanStep(intent, metadata)]
+        else:
+            plan.steps[0].metadata["retrieval_mode"] = "general"
+            plan.steps[-1] = PlanStep(intent, metadata)
+    elif intent == "overview":
+        plan.steps[0].metadata["retrieval_mode"] = "general"
+        plan.steps[-1] = PlanStep("summarize", {"intent": "overview"})
     elif intent == "lesson":
         return await local_turn(
             db, conversation, document_id, request, user_id, lesson=True

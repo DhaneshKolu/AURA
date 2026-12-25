@@ -2,56 +2,13 @@
 
 import json
 from dataclasses import dataclass
-from math import isfinite, sumprod
-from threading import Lock
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from app.agent.intent_classifier import ENCODER, scores
 from app.services.embedding_service import EmbeddingService
 from app.services.llm_service import LLMService
-
-# Only these public descriptions are embedded once per process. A new request
-# gets its own query vector, which also serves the eventual Qdrant lookup.
-DESCRIPTIONS = {
-    "overview": (
-        "Give me a high-level overview of this document and its main themes.",
-        "What are the essential takeaways from the reading?",
-        "Outline the major themes and central argument of this reading.",
-    ),
-    "lesson": (
-        "I am lost. Teach me the underlying ideas from the beginning.",
-        "Walk me through that reasoning slowly with a concrete example.",
-        "I still don't get it. Could you unpack that explanation in greater depth?",
-    ),
-    "compare": (
-        "Contrast the two topics we just covered.",
-        "Which of those two would you choose and why?",
-        "What sets them apart? Show the differences and tradeoffs.",
-    ),
-    "quiz": (
-        "Test my understanding of this material with practice questions.",
-        "Ask me questions to check what I have learned.",
-        "Give me a mock exam on the reading.",
-        "I would like to answer review questions based on my study notes.",
-    ),
-    "flashcards": (
-        "Turn the material into a deck of revision cards.",
-        "Make two-sided study cards with prompts on the front and answers on the back.",
-    ),
-    "follow": (
-        "What happens if that condition changes?",
-        "What would that look like in practice?",
-        "Why did you say that and what makes it work?",
-    ),
-    "question": (
-        "What is the definition of a particular term?",
-        "What are the benefits of using quizzes, self-testing and flashcards for studying?",
-        "How does a summary aid learning?",
-        "Find the answer to my specific question in the document.",
-        "How does a particular process work and why does it happen?",
-    ),
-}
 
 
 class Resolution(BaseModel):
@@ -78,46 +35,23 @@ class Decision:
 
     @property
     def confident(self):
-        # Cosine scores are not probabilities. Reject close neighbours even
-        # when the highest score alone would have cleared the threshold.
-        # Switching from topical retrieval to whole-file sampling deserves
-        # a higher bar. Mentions of exams can otherwise trigger a quiz.
-        threshold = 0.50 if self.intent in {"overview", "quiz", "flashcards"} else 0.44
-        return self.score >= threshold and self.margin >= 0.07
+        # Scores are regression outputs, not probabilities. A wrong exercise
+        # interrupts the conversation, so require stronger evidence to start one.
+        threshold = {"quiz": 0.65, "flashcards": 0.65, "overview": 0.52}.get(
+            self.intent, 0.40
+        )
+        return self.score >= threshold and self.margin >= 0.15
 
 
 class SemanticPlanner:
-    def __init__(self):
-        self._lock = Lock()
-        self._descriptions = None
-
-    def _index(self, encoder):
-        with self._lock:
-            if self._descriptions is None:
-                labels, texts = zip(
-                    *(
-                        (label, text)
-                        for label, examples in DESCRIPTIONS.items()
-                        for text in examples
-                    )
-                )
-                vectors = encoder.embed_texts(list(texts))
-                self._descriptions = tuple(zip(labels, vectors, strict=True))
-            return self._descriptions
-
     def decide(self, question):
         encoder = EmbeddingService()
-        index = self._index(encoder)
+        if encoder.MODEL_NAME != ENCODER:
+            raise ValueError("Intent model does not match the embedding service")
         vector = encoder.embed_text(question)
-        scores = {}
-        for label, prototype in index:
-            score = sumprod(vector, prototype)
-            if not isfinite(score):
-                raise ValueError("Invalid embedding")
-            scores[label] = max(scores.get(label, -1.0), score)
-        first, second = sorted(scores, key=scores.get, reverse=True)[:2]
-        score = scores[first]
-        return Decision(first, score, score - scores[second], vector)
+        values = scores(question, vector)
+        first, second = sorted(values, key=values.get, reverse=True)[:2]
+        return Decision(first, values[first], values[first] - values[second], vector)
 
     @staticmethod
     def resolve(question, earlier):

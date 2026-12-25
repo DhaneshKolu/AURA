@@ -11,6 +11,9 @@ from time import perf_counter
 
 from app.agent.semantic import SemanticPlanner
 from app.services.embedding_service import EmbeddingService
+from app.services.passage_ranking import candidate_limit, rerank
+from app.services.retrieval_service import RetrievalService
+from evaluation.semantic_validation import VALIDATION, CONTRASTS
 
 # Development cases for calibrating the descriptions. The two previous subjects
 # for every case are TCP then UDP. Never include evaluation phrases in the index.
@@ -184,15 +187,23 @@ def main():
     planner = SemanticPlanner()
     start = perf_counter()
     planner.decide("Warm up the encoder")
-    print("Model + intent index startup ms", round((perf_counter() - start) * 1000, 1))
+    print(
+        "Encoder and classifier startup ms", round((perf_counter() - start) * 1000, 1)
+    )
     for name, cases in (
         ("Development", CASES),
         ("Challenge", CHALLENGE),
         ("Held out", HOLDOUT),
+        ("New validation", VALIDATION),
     ):
         print(name)
         evaluate(planner, cases, args.ollama)
-    ranking()
+    ranking("Original", PASSAGES, RANKING)
+    ranking(
+        "Contrasts",
+        [text for _, a, b in CONTRASTS for text in (a, b)],
+        [(query, 2 * i) for i, (query, _, _) in enumerate(CONTRASTS)],
+    )
 
 
 def evaluate(planner, cases, ollama):
@@ -251,18 +262,35 @@ def evaluate(planner, cases, ollama):
         print(f"Resolver correct {resolved}/{attempted} abstentions.")
 
 
-def ranking():
+def ranking(name, passages, queries):
     encoder = EmbeddingService()
-    vectors = encoder.embed_texts(PASSAGES)
-    hits = 0
-    for query, target in RANKING:
+    vectors = encoder.embed_texts(passages)
+    dense = hybrid = 0
+    for query, target in queries:
         vector = encoder.embed_text(query)
-        idx = max(range(len(vectors)), key=lambda i: sumprod(vector, vectors[i]))
-        hits += idx == target
-        if idx != target:
-            print("Top passage miss:", query, "received", PASSAGES[idx])
+        rows = [
+            {"id": i, "score": sumprod(vector, embedding), "content": passages[i]}
+            for i, embedding in enumerate(vectors)
+        ]
+        rows.sort(key=lambda row: row["score"], reverse=True)
+        pool = [
+            row
+            for row in rows[: candidate_limit(1)]
+            if row["score"] >= RetrievalService.MIN_RELEVANCE_SCORE
+        ]
+        dense += bool(pool and pool[0]["id"] == target)
+        best = rerank(query, pool, 1)
+        if best and best[0]["id"] == target:
+            hybrid += 1
+        else:
+            print(
+                "Top passage miss:",
+                query,
+                "received",
+                best[0]["content"] if best else "no match",
+            )
     print(
-        f"Passage top-1 {hits}/{len(RANKING)}. This measures isolated ranking, not generated answers."
+        f"{name} top-1 over {len(queries)} questions: dense {dense}, reranked {hybrid}."
     )
 
 

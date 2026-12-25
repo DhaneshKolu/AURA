@@ -10,6 +10,7 @@ from app.agent.schemas import (
 
 from app.services.context_service import ContextService
 from app.services.prompt_builder import PromptService
+from app.services.passage_ranking import prompt_passages
 
 
 class AgentExecutor:
@@ -60,11 +61,12 @@ class AgentExecutor:
                     []
                 )
 
-                combined_context = (
-                    self.context_service.build_context(
-                        chunks=chunks,
-                        memories=memories,
-                    )
+                passages = prompt_passages(context.query, chunks)
+                if passages and not memories and not context.metadata.get("personalize"):
+                    context.metadata["answer_evidence"] = passages
+                combined_context = self.context_service.build_context(
+                    chunks=passages,
+                    memories=memories,
                 )
 
                 prompt = (

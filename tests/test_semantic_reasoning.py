@@ -7,7 +7,8 @@ from uuid import uuid4
 
 from test_memory_flow import StudyCase
 
-from app.agent.semantic import DESCRIPTIONS, Decision, SemanticPlanner, semantic_planner
+from app.agent.semantic import Decision, SemanticPlanner, semantic_planner
+from app.agent.intent_classifier import ENCODER, INTENTS, load_weights, scores
 from app.core.config import settings
 from app.models import DocumentChunk
 from app.services.qdrant_service import QdrantService
@@ -20,25 +21,45 @@ UDP = "UDP sends datagrams without guaranteeing delivery. UDP can lose packets."
 
 
 class PlannerTests(unittest.TestCase):
-    def test_batches_only_descriptions_and_never_caches_a_student_query(self):
+    def test_classifier_embeds_once_per_request_including_cold_start(self):
+        load_weights.cache_clear()
         with patch("app.agent.semantic.EmbeddingService") as cls:
             encoder = cls.return_value
-            encoder.embed_texts.return_value = [
-                [1, 0] if label == "follow" else [0, 1]
-                for label, texts in DESCRIPTIONS.items()
-                for _ in texts
-            ]
-            encoder.embed_text.side_effect = [[1, 0], [0.71, 0.70]]
+            encoder.MODEL_NAME = ENCODER
+            encoder.embed_text.return_value = VECTOR
             planner = SemanticPlanner()
             first = planner.decide("first")
             second = planner.decide("second")
-            self.assertTrue(first.confident)
-            self.assertEqual(first.intent, "follow")
-            self.assertFalse(second.confident)
-            encoder.embed_texts.assert_called_once()
+            self.assertEqual(first.vector, VECTOR)
+            self.assertIn(second.intent, INTENTS)
+            encoder.embed_texts.assert_not_called()
             self.assertEqual(encoder.embed_text.call_count, 2)
-            self.assertNotIn("first", encoder.embed_texts.call_args.args[0])
+            self.assertEqual(load_weights.cache_info().misses, 1)
+            self.assertEqual(load_weights.cache_info().hits, 1)
             self.assertFalse(Decision("quiz", 0.30, 0.20, VECTOR).confident)
+            self.assertFalse(Decision("compare", 0.75, 0.01, VECTOR).confident)
+
+    def test_classifier_rejects_incompatible_input(self):
+        for vector in [[0], [float("nan")] * 384, [float("inf")] * 384]:
+            with self.assertRaises(ValueError):
+                scores("example", vector)
+        with patch("app.agent.semantic.EmbeddingService") as cls:
+            cls.return_value.MODEL_NAME = "different-model"
+            with self.assertRaises(ValueError):
+                SemanticPlanner().decide("example")
+            cls.return_value.embed_text.assert_not_called()
+
+    def test_training_is_separate_from_evaluation(self):
+        from evaluation.train_intent import EXAMPLES
+        from evaluation.evaluate_semantic import CASES, CHALLENGE, HOLDOUT
+        from evaluation.semantic_validation import VALIDATION
+
+        groups = json.loads(EXAMPLES.read_text(encoding="utf-8"))
+        train = {q.casefold().strip() for cases in groups.values() for q in cases}
+        for dataset in (CASES, CHALLENGE, HOLDOUT, VALIDATION):
+            held = {q.casefold().strip() for cases in dataset.values() for q in cases}
+            self.assertFalse(train & held)
+        self.assertEqual(set(groups), set(INTENTS))
 
     def test_rejects_unknown_actions_and_extra_fields(self):
         for output in (
@@ -309,3 +330,78 @@ class ReasoningTests(StudyCase):
         self.assertEqual(response["steps"][-1]["method"], "no_match")
         self.assertEqual(lookup.call_args.kwargs["document_id"], self.doc)
         self.generate.assert_not_called()
+
+    def test_no_anchor_does_not_trigger_a_comparison_or_unrelated_general_answer(self):
+        with patch.object(RetrievalService, "search", return_value=[]):
+            for label, score in (("compare", 0.8), ("follow", 0.7), ("lesson", 0.36)):
+                self.decision(label, score, 0.2)
+                reply = self.ask("How would those unusual parts fit together?")
+                self.assertEqual(reply["steps"][-1]["method"], "no_match")
+                self.assertFalse(reply["sources"])
+        self.generate.assert_not_called()
+
+    def test_first_turn_file_facts_precede_ambiguous_intents(self):
+        with patch.object(RetrievalService, "search", return_value=[]):
+            for label in (
+                "follow",
+                "compare",
+                "overview",
+                "lesson",
+                "quiz",
+                "flashcards",
+            ):
+                self.decision(label, 0.39, 0.02)
+                for q in (
+                    "According to my notes, why do stars shine?",
+                    "What does this PDF say about photosynthesis?",
+                    "What's on page 4?",
+                    "Does it mention planets?",
+                    "Using only the file, explain DNA",
+                    "Explain photosynthesis from the document",
+                    "Which year is mentioned in my slides?",
+                ):
+                    reply = self.ask(q)
+                    self.assertEqual(reply["steps"][-1]["method"], "no_match", q)
+                self.assertEqual(
+                    self.ask("Tell me a story", mode="study")["steps"][-1]["method"],
+                    "no_match",
+                )
+        self.generate.assert_not_called()
+
+    def test_inferred_practice_is_scoped_to_previous_answer(self):
+        for label, question in [
+            ("quiz", "Put my knowledge to the test"),
+            ("flashcards", "Build a spaced repetition deck"),
+        ]:
+            self.decision("question")
+            cid = self.prior()
+            self.decision(label)
+            with patch.object(
+                RetrievalService, "get_all_user_chunks", side_effect=AssertionError
+            ):
+                reply = self.ask(question, conversation_id=cid)
+            self.assertTrue(reply[label])
+            self.assertEqual([s["content"] for s in reply["sources"]], [TCP])
+            self.assertNotIn("UDP", reply["answer"])
+            self.generate.assert_not_called()
+
+    def test_long_phrase_after_what_is_can_be_an_overview(self):
+        cid = self.prior()
+        self.decision("overview", 0.47, 0.26)
+        self.generate.return_value = '{"intent":"overview"}'
+        with patch.object(RetrievalService, "search", side_effect=AssertionError):
+            reply = self.ask(
+                "What's covered from start to finish?", conversation_id=cid
+            )
+        self.assertEqual(reply["routing"]["via"], "ollama")
+        self.assertEqual(reply["steps"][-1]["tool"], "summarize")
+        self.generate.assert_called_once()
+
+    def test_selected_file_is_available_for_exercises_after_a_greeting(self):
+        first = self.ask("Hello")
+        self.decision("quiz")
+        reply = self.ask(
+            "Put my knowledge to the test", conversation_id=first["conversation_id"]
+        )
+        self.assertTrue(reply["quiz"])
+        self.assertEqual({s["document_id"] for s in reply["sources"]}, {self.doc})
