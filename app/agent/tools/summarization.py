@@ -7,6 +7,7 @@ from collections import Counter
 from app.agent.base import AgentTool
 from app.agent.schemas import ToolContext, ToolResult
 from app.services.llm_service import LLMService
+from app.services.passage_ranking import PassageQuery
 from app.services.study_text import (
     INSTRUCTION,
     facts,
@@ -17,7 +18,7 @@ from app.services.study_text import (
 )
 
 
-def highlights(chunks, query, count=6):
+def highlights(chunks, query, count=6, *, topic=None):
     def terms(text):
         return set(re.findall(r"\b\w{4,}\b", text.casefold())) - {
             "this",
@@ -82,6 +83,17 @@ def highlights(chunks, query, count=6):
             for i, chunk in enumerate(chunks[:count])
             if chunk["content"].strip() and not INSTRUCTION.search(chunk["content"])
         ]
+    if topic:
+        # A single chunk can contain several unrelated subjects. Prefer
+        # claims about the named subject when it appears explicitly.
+        target = PassageQuery.parse(topic)
+        matches = {
+            key: item
+            for key, item in candidates.items()
+            if target.evidence(item[2])[0] > 0
+        }
+        if matches:
+            candidates = matches
     focus = terms(query) - {
         "summary",
         "summarize",
@@ -153,7 +165,17 @@ class SummarizationTool(AgentTool):
             summary, sources = structured
             method = "outline"
         else:
-            points = highlights(chunks, context.query)
+            brief = not detailed and re.search(
+                r"\b(?:short|brief|concise|quick) (?:outline|overview|recap|synopsis|summary)\b",
+                context.query,
+                re.I,
+            )
+            points = highlights(
+                chunks,
+                context.query,
+                count=3 if brief else 6,
+                topic=context.metadata.get("topic_query"),
+            )
             if not points:
                 return ToolResult(self.name, False, error="No readable text.")
             indices = list(dict.fromkeys(i for i, _ in points))

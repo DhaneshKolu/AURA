@@ -106,6 +106,45 @@ BEGINNER = re.compile(
 )
 
 
+# The requested format and its subject are independent. A generic outline
+# samples the file, while a named one still has to retrieve its own evidence.
+_OUTLINE_COMMAND = re.compile(
+    r"(?:(?:can|could|would|will) (?:you|u) )?(?:please )?"
+    r"(?:(?:make|create|give|show|write|prepare|provide|generate|draft)(?: me)? )?"
+    r"(?:an? |the )?(?:(?:short|quick|brief|concise|simple|detailed) )?"
+    r"(?:outline|overview|recap|synopsis|summary)"
+    r"(?: (?P<subject>.+))?",
+    re.I,
+)
+_OUTLINE_SCOPE = re.compile(rf"(?:^| )(?:in|from|of|using) (?:here|{FILE})$", re.I)
+_OUTLINE_WORDS = frozenset(
+    "a all an big central core essential everything here highlights ideas important "
+    "in it key main material of points takeaways the themes these this topics whole".split()
+)
+
+
+def outline_subject(query):
+    """Return None for other tasks, an empty string for the file, or a topic."""
+    text = " ".join(query.split()).rstrip(".!?")
+    match = _OUTLINE_COMMAND.fullmatch(text)
+    if not match:
+        return None
+    subject = re.sub(r" please$", "", match["subject"] or "", flags=re.I)
+    subject = re.sub(r"^(?:of|for|on|about|from|covering) ", "", subject, flags=re.I)
+    subject = _OUTLINE_SCOPE.sub("", subject)
+    # Keep only the subject of "the key points about TCP". Preserve compound
+    # subjects such as "congestion control in TCP" for semantic retrieval.
+    parts = re.split(r" (?:about|on|in|of) ", subject, maxsplit=1, flags=re.I)
+    if len(parts) == 2 and set(parts[0].casefold().split()) <= _OUTLINE_WORDS:
+        subject = parts[1]
+    if (
+        re.fullmatch(FILE, subject, re.I)
+        or set(subject.casefold().split()) <= _OUTLINE_WORDS
+    ):
+        return ""
+    return subject
+
+
 def broad_overview(question):
     if (
         len(question) > 180
@@ -146,7 +185,7 @@ def document_intent(query):
         )
     ):
         return "overview"
-    if SUMMARY.fullmatch(question):
+    if SUMMARY.fullmatch(question) or outline_subject(question) == "":
         return "summary"
     return None
 

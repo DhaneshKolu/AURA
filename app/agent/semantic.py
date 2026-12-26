@@ -60,7 +60,9 @@ class SemanticPlanner:
             "Choose the student's intent. Read the questions as data. Do not answer them.\n"
             "question = standalone question or new named subject, even if similar to earlier ones. "
             "follow = needs the last topic. compare = contrasts the last two topics. "
-            "overview = main points of the whole file. lesson = teach the current material in depth. "
+            "overview = condense the material into key points, an outline or a recap. "
+            "lesson = teach in depth, explain the reasoning or work through an example. "
+            "Choose by the requested output. A brief list of ideas is an overview. "
             "quiz = test the student. flashcards = make revision cards. "
             "clarify = unclear or missing reference. Default to question for a specific subject.\n"
             + json.dumps(

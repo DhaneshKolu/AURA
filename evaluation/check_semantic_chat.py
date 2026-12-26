@@ -1,14 +1,17 @@
 """Exercise upload, indexing and /chat with real embeddings and isolated stores.
 
 Use --live for the configured Ollama. The default substitutes generation only.
+Use --outline-only to test the explicit format path without either model.
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from app.agent.semantic import semantic_planner
 from app.core.config import settings
 from app.services.llm_service import LLMService
 
@@ -34,13 +37,49 @@ NOTES = (
 )
 
 
-def run(live):
+OUTLINE = "Make a short outline of the important points in here."
+
+
+def check_outline(suite, reply):
+    """Check what the student received, including coverage and citation order."""
+    suite.assertEqual(reply["steps"][-1]["tool"], "summarize")
+    suite.assertIn(reply["steps"][-1]["method"], {"outline", "extractive"})
+    suite.assertIsNone(
+        reply["routing"], "An explicit outline must skip intent inference"
+    )
+    bullets = [line for line in reply["answer"].splitlines() if line.startswith("•")]
+    suite.assertEqual(len(bullets), 3, reply["answer"])
+    for line in bullets:
+        match = re.fullmatch(r"• (.+) \[(\d+)\]", line)
+        suite.assertIsNotNone(match, line)
+        number = int(match[2])
+        suite.assertTrue(1 <= number <= len(reply["sources"]), line)
+        suite.assertIn(match[1], reply["sources"][number - 1]["content"])
+    for subject in ("matrix", "heap", "transaction|locking"):
+        suite.assertRegex(reply["answer"].lower(), subject)
+
+
+def run(live, *, outline_only=False):
     original = LLMService.generate
     suite = StudyCase()
     try:
         suite.setUp()
         suite.enterContext(patch.object(settings, "SEMANTIC_ROUTING", True))
-        if live:
+        if outline_only:
+            # Upload and chunk the same fixture, but no weights are required.
+            encoder = suite.enterContext(patch.object(tasks, "EmbeddingService"))
+            encoder.return_value.embed_texts.side_effect = lambda batch: [
+                [1.0] + [0.0] * 383 for _ in batch
+            ]
+            suite.enterContext(
+                patch.object(
+                    semantic_planner,
+                    "decide",
+                    side_effect=AssertionError("Unexpected intent inference"),
+                )
+            )
+            suite.generate.side_effect = AssertionError("Unexpected generation")
+        elif live:
             suite.enterContext(patch.object(LLMService, "generate", original))
         folder = suite.enterContext(TemporaryDirectory())
         suite.enterContext(patch("app.documents.router.STORAGE_DIR", Path(folder)))
@@ -50,7 +89,8 @@ def run(live):
             )
         )
         print(
-            "Real encoder, embedded Qdrant, synthetic uploads. Generation:",
+            "Synthetic indexing vectors" if outline_only else "Real encoder",
+            "with embedded Qdrant and synthetic uploads. Generation:",
             settings.OLLAMA_MODEL if live else "stub",
             flush=True,
         )
@@ -104,6 +144,14 @@ def run(live):
                 suite.assertIn(expected, reply["sources"][0]["content"].lower())
             return reply
 
+        short = ask(OUTLINE)
+        check_outline(suite, short)
+        if outline_only:
+            suite.generate.assert_not_called()
+            print(short["answer"])
+            print("Outline and citation checks passed without model calls.")
+            return
+
         overview = ask("What should I take away from reading this?")
         suite.assertEqual(overview["steps"][-1]["tool"], "summarize")
         first = ask(
@@ -142,10 +190,14 @@ def run(live):
             if not live:
                 suite.assertIn(term, deeper["answer"].lower())
         if live:
-            # Inspect the model's choice in a close call, not just its formatted text.
-            ambiguous = ask("Make a short outline of the important points in here.")
-            suite.assertEqual(ambiguous["routing"]["via"], "ollama")
-            suite.assertEqual(ambiguous["steps"][-1]["tool"], "summarize")
+            # Standalone diagnostic. Preserve visibility of the raw model vote
+            # even though this format now has an unambiguous direct route.
+            vote, _ = semantic_planner.resolve(OUTLINE, [])
+            print(
+                f"Standalone Ollama intent for the outline: {vote} (expected overview)."
+            )
+            if vote != "overview":
+                print("Resolver mismatch. The explicit request took priority in chat.")
         print(
             "Routing and source checks passed. Inspect live answers for accuracy and usefulness."
         )
@@ -155,9 +207,16 @@ def run(live):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--live",
         action="store_true",
         help="Generate and print actual answers using Ollama",
     )
-    run(parser.parse_args().live)
+    mode.add_argument(
+        "--outline-only",
+        action="store_true",
+        help="Run the cited outline regression without model weights",
+    )
+    args = parser.parse_args()
+    run(args.live, outline_only=args.outline_only)

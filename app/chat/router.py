@@ -125,13 +125,14 @@ async def route_chat(db, user_id, conversation, document, request):
     allow_general = auto and ordinary and not needs_source
     if allow_general and EVERYDAY.match(question):
         return await general()
-    if not document and (ordinary or beginner):
+    named_outline = bool(first.metadata.get("topic_query"))
+    if not document and (ordinary or beginner or named_outline):
         start = time.perf_counter()
         has_files = db.scalar(
             select(Document.id).where(Document.user_id == user_id).limit(1)
         )
         if has_files is None:
-            if allow_general:
+            if allow_general or (named_outline and auto and not needs_source):
                 return await general()
             if auto and not needs_source:
                 return result(

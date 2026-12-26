@@ -18,6 +18,7 @@ Try this with two topics that actually appear in your file.
 ### How the decision works
 
 - Explicit mode choices, greetings, memory operations, goal changes and direct study commands keep their existing paths. The semantic planner refines remaining document questions in Auto and Study only. General chat skips it.
+- A clear request for an outline or recap goes directly to the summary tool. A whole-file outline samples passages without an intent or generation call. A named outline searches for its subject first. Brief extractive summaries return up to three cited points. For structured notes, the section headings keep their coverage.
 - A regular question needs a single MiniLM encoding. The classifier scores seven intents using that vector and a small set of learned word and word-pair features. The same vector goes to document retrieval. Only the classifier weights and vocabulary are cached by the router.
 - A direct choice needs a lead of at least 0.15 over the next score and a minimum classifier score of 0.40. Overviews need 0.52 and automatically starting a quiz or flashcards needs 0.65. These regression scores are not probabilities. The previous cosine thresholds do not apply.
 - Short named topics can go straight to search. A new chat cannot inherit an earlier subject. For uncertain requests with recent evidence or a moderate study signal, Ollama can choose a read-only intent or ask for clarification. The decision request is capped at 24 generated tokens and an 18-second timeout. It contains the current question and up to two recent subjects, with at most one intervening follow-up. It cannot set a user, file, search filter or memory operation.
@@ -42,17 +43,20 @@ These are small English test sets using the FP32 ONNX export of MiniLM on CPU. T
 
 ### Reproduce the checks
 
-Run these in the activated environment from the repository root. The encoder must be available for all three checks. The live check also needs the configured Ollama model.
+Run these in the activated environment from the repository root. The first check needs no model weights. The remaining checks use the configured encoder, and the live check also needs Ollama.
 
 ```powershell
+python -m evaluation.check_semantic_chat --outline-only
 python -m evaluation.evaluate_semantic
 python -m evaluation.check_semantic_chat
 python -m evaluation.check_semantic_chat --live
 ```
 
-The first command reports wrong decisions and abstentions separately for two calibration groups and two evaluation groups. It also compares dense and reranked search on the original six queries and eight additional contrast cases. Add `--ollama` to that command to test the resolver separately on **every** abstention with the same earlier TCP and UDP questions. This diagnostic makes more model calls than normal chat. It does not measure end-to-end answer accuracy.
+The outline check uploads two synthetic files with synthetic indexing vectors. It checks that a short outline of the selected file uses the summary tool, covers all three fixture topics and quotes the right source for each bullet. It fails if the chat request invokes the intent classifier or Ollama.
 
-The second check uploads two synthetic files into isolated test stores, indexes them with the real encoder and runs the chat API with simulated generation. The third uses actual Ollama answers, prints timings and checks the selected tools and sources. Inspect the printed answers for relevance, factual accuracy and clarity. All three checks leave existing accounts, files and vector collections alone.
+The second command reports wrong decisions and abstentions separately for two calibration groups and two evaluation groups. It also compares dense and reranked search on the original six queries and eight additional contrast cases. Add `--ollama` to that command to test the resolver separately on **every** abstention with the same earlier TCP and UDP questions. This diagnostic makes more model calls than normal chat. It does not measure end-to-end answer accuracy.
+
+The final two checks repeat the outline assertions with the real encoder and exercise topic switches, comparisons and follow-ups. The default chat check simulates generation. The live check uses actual Ollama answers and prints timings. It also reports Ollama’s independent intent prediction for the outline. A disagreement in that diagnostic cannot override the explicit command in chat. Inspect the printed answers for relevance, factual accuracy and clarity. All four checks leave existing accounts, files and vector collections alone.
 
 ## Ask about anything or start with a file
 

@@ -1,7 +1,7 @@
 import re
 
 from app.agent.schemas import AgentPlan, PlanStep
-from app.services.conversation_intents import document_intent
+from app.services.conversation_intents import document_intent, outline_subject
 from app.services.memory_intent import MemoryIntentService
 from app.services.personalization import opt_out, task_filter
 from app.services.quiz_practice import practice_request
@@ -45,6 +45,13 @@ class AgentPlanner:
                         metadata={"retrieval_mode": "general"},
                     ),
                     PlanStep(tool_name="summarize", metadata={"intent": intent}),
+                ]
+            )
+        if subject := outline_subject(query):
+            return AgentPlan(
+                steps=[
+                    PlanStep("document_search", {"topic_query": subject}),
+                    PlanStep("summarize"),
                 ]
             )
         practice = practice_request(query)

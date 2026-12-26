@@ -43,9 +43,10 @@ class DocumentSearchTool(AgentTool):
                 )
 
             else:
+                subject = context.metadata.get("topic_query")
                 results = retrieval_service.search(
                     db=db,
-                    query=context.query,
+                    query=subject or context.query,
                     user_id=context.user_id,
                     document_id=context.document_id,
                     top_k=context.top_k,
@@ -55,7 +56,8 @@ class DocumentSearchTool(AgentTool):
                 if (
                     not results
                     and context.document_id
-                    and (topic := literal_topic(context.query))
+                    and (topic := subject or literal_topic(context.query))
+                    and 2 <= len(topic) <= 70
                 ):
                     results = retrieval_service.literal_passages(
                         db, context.user_id, context.document_id, topic, context.top_k
